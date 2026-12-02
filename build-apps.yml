@@ -1,0 +1,94 @@
+name: build-apps
+
+# Собирает установщик Windows (EXE) и Android (APK) и публикует их в релиз.
+# Запуск: вкладка Actions → build-apps → Run workflow (или отправьте тег вида v2.0.0)
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Сборка интерфейса (один index.html)
+        run: |
+          npm --prefix native/web ci
+          npm --prefix native/web run build
+      - name: Подготовка Electron
+        shell: bash
+        run: |
+          mkdir -p native/electron/app
+          cp native/web/dist/index.html native/electron/app/index.html
+          cp public/icon-512.png native/electron/icon.png
+      - name: Сборка EXE
+        working-directory: native/electron
+        run: |
+          npm install
+          npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: native/electron/dist/AvtorNadzor-Setup.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Сборка интерфейса (один index.html)
+        run: |
+          npm --prefix native/web ci
+          npm --prefix native/web run build
+      - name: Capacitor Android
+        run: |
+          npm install --no-save @capacitor/cli@8.6.3 @capacitor/android@8.6.3
+          npx cap add android
+          # разрешения: интернет (Яндекс.Диск), камера (кнопка «Снять»), чтение файлов (загрузка нормативов из Documents)
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+      - name: Сборка APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk AvtorNadzor.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: AvtorNadzor.apk
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: Авторский надзор ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          make_latest: true
+          files: |
+            out/AvtorNadzor-Setup.exe
+            out/AvtorNadzor.apk
