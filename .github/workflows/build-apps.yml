@@ -1,7 +1,5 @@
 name: build-apps
 
-# Собирает установщик Windows (EXE) и Android (APK) и публикует их в релиз.
-# Запуск: вкладка Actions → build-apps → Run workflow (или отправьте тег вида v2.0.0)
 on:
   workflow_dispatch:
   push:
@@ -21,8 +19,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - name: Сборка интерфейса (один index.html)
         run: |
           npm --prefix native/web ci
@@ -50,12 +47,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
+      - run: npm install
       - name: Сборка интерфейса (один index.html)
         run: |
           npm --prefix native/web ci
