@@ -1,0 +1,15 @@
+{
+  "name": "avtor-nadzor-web-shell",
+  "private": true,
+  "type": "module",
+  "description": "Сборка того же интерфейса (src/client) в один index.html для Electron (EXE) и Capacitor (APK)",
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.1",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

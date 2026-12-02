@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/* классы берутся из общего кода приложения (и в Next.js, и в сборке Vite для EXE/APK) */
+@source "../client";
+
+@theme {
+  --color-sage-50: #f3f6f4;
+  --color-sage-100: #e4ebe7;
+  --color-sage-200: #cad8d1;
+  --color-sage-300: #a6bdb2;
+  --color-sage-400: #7d9d8f;
+  --color-sage-500: #5f8173;
+  --color-sage-600: #4a6a5d;
+  --color-sage-700: #3d554c;
+  --color-sage-800: #33463f;
+  --color-sage-900: #2b3a35;
+  --color-sand-50: #f8f7f3;
+  --color-sand-100: #f1efe8;
+  --color-sand-200: #e5e2d8;
+  --color-sand-300: #d3cfc1;
+}
+
+html,
+body,
+#root,
+#__next-root {
+  height: 100%;
+}
+body {
+  background: #f6f5f1;
+  color: #2f3a36;
+  font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-sand-300 bg-white px-3.5 py-2 text-sm font-medium text-sage-900 shadow-sm transition hover:bg-sand-50 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply border-sage-600 bg-sage-600 text-white hover:bg-sage-700;
+  }
+  .btn-soft {
+    @apply border-sage-200 bg-sage-100 text-sage-800 hover:bg-sage-200;
+  }
+  .btn-danger {
+    @apply border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .input {
+    @apply w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-stone-400 focus:border-sage-500 focus:outline-none focus:ring-2 focus:ring-sage-200;
+  }
+  .input-lg {
+    @apply px-4 py-3 text-base;
+  }
+  .btn-lg {
+    @apply px-5 py-3 text-base;
+  }
+  .card {
+    @apply rounded-xl border border-sand-200 bg-white shadow-sm;
+  }
+  .label {
+    @apply mb-1 flex items-center gap-1 text-xs font-medium text-stone-600;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+  }
+}

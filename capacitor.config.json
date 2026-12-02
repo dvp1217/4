@@ -1,0 +1,8 @@
+{
+  "appId": "ru.avtornadzor.app",
+  "appName": "Авторский надзор",
+  "webDir": "native/web/dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
