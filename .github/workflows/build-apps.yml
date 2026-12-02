@@ -29,7 +29,6 @@ jobs:
         run: |
           mkdir -p native/electron/app
           cp native/web/dist/index.html native/electron/app/index.html
-          cp public/icon-512.png native/electron/icon.png
       - name: Сборка EXE
         working-directory: native/electron
         run: |
