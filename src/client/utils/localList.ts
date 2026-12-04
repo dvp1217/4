@@ -22,7 +22,7 @@ export function mergeById<T extends ListRec>(a: T[], b: T[], weight: (r: T) => n
   return [...m.values()];
 }
 
-/** Простое реактивное хранилище списка в localStorage (ключ задаётся снаружи: norms_list, techsolutions_list) */
+/** Простое реактивное хранилище списка в localStorage (ключ задаётся снаружи, например norms_list) */
 export function createLocalList<T extends ListRec>(key: string, isValid: (x: any) => boolean) {
   const read = (): T[] => {
     try {

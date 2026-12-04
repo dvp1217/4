@@ -28,8 +28,8 @@ const DEMO_TITLE = "ДЕМО — учебный текст (не нормати�
 const DEMO_TEXT = `УЧЕБНЫЙ ПРИМЕР ДЛЯ ПРОВЕРКИ ПОИСКА. НЕ ЯВЛЯЕТСЯ НОРМАТИВНЫМ ДОКУМЕНТОМ.
 
 1. Общие положения
-1.1 Настоящий текст нужен только для того, чтобы показать, как работает поиск и модуль «Техрешение».
-1.2 Загрузите тексты реальных нормативов (.txt или .md), чтобы получать решения с цитатами.
+1.1 Настоящий текст нужен только для того, чтобы показать, как работает поиск по базе нормативов.
+1.2 Загрузите тексты реальных нормативов (.txt, .md, .pdf, .docx или .xlsx), чтобы быстро искать по ним офлайн.
 
 5. Пример раздела о пересечениях
 5.1 Минимальное расстояние в свету при пересечении подземных сетей принимается по проекту и согласуется с владельцем сети.
@@ -91,11 +91,18 @@ export default function NormsPanel() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Tip title="Нормативка — ваша офлайн-база нормативов">
-        Загрузите тексты СП, ГОСТ и других документов в формате .txt или .md — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов вокруг найденного. Эти же тексты можно передать в модуль «Техрешение». База синхронизируется через Яндекс.Диск вместе с остальными данными.
+        Загрузите тексты СП, ГОСТ и других документов в формате .txt, .md, .pdf, .docx или .xlsx — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов вокруг найденного. База синхронизируется через Яндекс.Диск вместе с остальными данными.
       </Tip>
 
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <input ref={fileRef} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".txt,.md,.markdown,.pdf,.docx,.xlsx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          multiple
+          className="hidden"
+          onChange={(e) => onFiles(e.target.files)}
+        />
         <button className="btn btn-primary btn-lg" disabled={busy} onClick={loadClick}>
           <Upload size={20} /> Загрузить норматив
         </button>
@@ -105,7 +112,7 @@ export default function NormsPanel() {
           </button>
         )}
         <div className="text-xs text-stone-500">
-          {isNative() ? `Android: файлы из папки Documents/${NATIVE_NORMS_DIR} или любой файл через системный выбор.` : "Файлы .txt и .md (UTF-8 или Windows-1251)."}
+          {isNative() ? `Android: файлы из папки Documents/${NATIVE_NORMS_DIR} или любой файл через системный выбор.` : "Файлы .txt, .md, .pdf, .docx, .xlsx (UTF-8 или Windows-1251 для текста)."}
         </div>
       </div>
 
@@ -173,7 +180,7 @@ export default function NormsPanel() {
       {native && (
         <Modal title={`Documents/${NATIVE_NORMS_DIR}`} onClose={() => setNative(null)}>
           {native.length === 0 ? (
-            <p className="text-sm text-stone-600">Папка пока пуста. Скопируйте в неё файлы .txt или .md (через «Файлы» на телефоне или с ПК по кабелю) и откройте окно снова. Либо нажмите «Выбрать файл».</p>
+            <p className="text-sm text-stone-600">Папка пока пуста. Скопируйте в неё файлы .txt, .md, .pdf, .docx или .xlsx (через «Файлы» на телефоне или с ПК по кабелю) и откройте окно снова. Либо нажмите «Выбрать файл».</p>
           ) : (
             <div className="space-y-2">
               {native.map((name) => (

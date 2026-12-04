@@ -1,4 +1,5 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
+import JSZip from "jszip";
 import { isNative } from "../platform";
 import { uid } from "../store";
 import { createLocalList, type ListRec } from "./localList";
@@ -29,7 +30,7 @@ export const getNorms = normsList.get;
 export const normWeight = (n: NormDoc) => (n.text ? 1 : 0);
 export const normStrip: Partial<NormDoc> = { text: "", path: undefined };
 
-export const NORM_EXT = /\.(txt|md|markdown)$/i;
+export const NORM_EXT = /\.(txt|md|markdown|pdf|docx|xlsx)$/i;
 export const titleFromFile = (name: string) => name.replace(NORM_EXT, "").replace(/[_]+/g, " ").trim() || "Без названия";
 
 /* ---------- Чтение файлов ---------- */
@@ -43,6 +44,176 @@ export function decodeText(bytes: Uint8Array): string {
     s = new TextDecoder("windows-1251").decode(bytes);
   }
   return s.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+}
+
+/** Извлечение текста из PDF с помощью pdfjs-dist (встроенный worker без внешних файлов) */
+async function extractPdfText(bytes: Uint8Array): Promise<string> {
+  const [pdfjs, workerMod] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    // @ts-expect-error pdf.worker.mjs has no type declarations
+    import("pdfjs-dist/legacy/build/pdf.worker.mjs"),
+  ]);
+  if (!(globalThis as any).pdfjsWorker) {
+    (globalThis as any).pdfjsWorker = workerMod;
+  }
+  const doc = await pdfjs.getDocument({
+    data: bytes,
+    useWorkerFetch: false,
+    useSystemFonts: true,
+  }).promise;
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    let line = "";
+    const lines: string[] = [];
+    for (const item of content.items as Array<{ str?: string; hasEOL?: boolean }>) {
+      if (typeof item.str !== "string") continue;
+      line += item.str;
+      if (item.hasEOL) {
+        lines.push(line.trimEnd());
+        line = "";
+      } else if (item.str && !item.str.endsWith(" ")) {
+        line += " ";
+      }
+    }
+    if (line.trim()) lines.push(line.trimEnd());
+    const pageText = lines.join("\n").trim();
+    if (pageText) pages.push(pageText);
+  }
+  const result = pages.join("\n\n").trim();
+  if (!result) throw new Error("В PDF не найден текстовый слой (возможно, это скан)");
+  return result;
+}
+
+/** Извлечение текста из DOCX (Word XML внутри ZIP) */
+async function extractDocxText(bytes: Uint8Array): Promise<string> {
+  const zip = await JSZip.loadAsync(bytes);
+  const xmlFiles = ["word/document.xml", "word/footnotes.xml", "word/endnotes.xml"].filter((p) => zip.file(p));
+  if (!xmlFiles.length) throw new Error("Файл .docx повреждён или не содержит текста");
+  const parser = new DOMParser();
+  const paragraphs: string[] = [];
+
+  for (const path of xmlFiles) {
+    const xml = await zip.file(path)!.async("string");
+    const doc = parser.parseFromString(xml, "application/xml");
+    const ps = Array.from(doc.getElementsByTagName("*")).filter((el) => el.localName === "p");
+    for (const p of ps) {
+      let line = "";
+      const walk = (node: Node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          const el = node as Element;
+          if (el.localName === "t") {
+            line += el.textContent || "";
+            return;
+          }
+          if (el.localName === "tab") {
+            line += "\t";
+            return;
+          }
+          if (el.localName === "br" || el.localName === "cr") {
+            line += "\n";
+            return;
+          }
+        }
+        for (const child of Array.from(node.childNodes)) walk(child);
+      };
+      walk(p);
+      if (line.trim()) paragraphs.push(line.trimEnd());
+    }
+  }
+  return paragraphs.join("\n");
+}
+
+/** Извлечение текста из XLSX (Excel XML внутри ZIP) */
+async function extractXlsxText(bytes: Uint8Array): Promise<string> {
+  const zip = await JSZip.loadAsync(bytes);
+  const parser = new DOMParser();
+
+  // Общая таблица строк (sharedStrings.xml)
+  const sharedStrings: string[] = [];
+  const ssFile = zip.file("xl/sharedStrings.xml");
+  if (ssFile) {
+    const ssDoc = parser.parseFromString(await ssFile.async("string"), "application/xml");
+    const sis = Array.from(ssDoc.getElementsByTagName("*")).filter((el) => el.localName === "si");
+    for (const si of sis) {
+      const ts = Array.from(si.getElementsByTagName("*")).filter((el) => el.localName === "t");
+      sharedStrings.push(ts.map((t) => t.textContent || "").join(""));
+    }
+  }
+
+  // Список листов и их путей
+  const sheets: Array<{ name: string; path: string }> = [];
+  const wbFile = zip.file("xl/workbook.xml");
+  const relsFile = zip.file("xl/_rels/workbook.xml.rels");
+  if (wbFile && relsFile) {
+    const relsDoc = parser.parseFromString(await relsFile.async("string"), "application/xml");
+    const relMap = new Map<string, string>();
+    for (const rel of Array.from(relsDoc.getElementsByTagName("*")).filter((el) => el.localName === "Relationship")) {
+      const id = rel.getAttribute("Id");
+      const target = rel.getAttribute("Target");
+      if (id && target) {
+        const clean = target.replace(/^\/+/, "");
+        relMap.set(id, clean.startsWith("xl/") ? clean : `xl/${clean}`);
+      }
+    }
+    const wbDoc = parser.parseFromString(await wbFile.async("string"), "application/xml");
+    for (const sh of Array.from(wbDoc.getElementsByTagName("*")).filter((el) => el.localName === "sheet")) {
+      const name = sh.getAttribute("name") || "Лист";
+      const rId = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+      const target = rId ? relMap.get(rId) : undefined;
+      if (target && zip.file(target)) sheets.push({ name, path: target });
+    }
+  }
+  if (!sheets.length) {
+    const fallback = Object.keys(zip.files)
+      .filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(p))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    fallback.forEach((p, idx) => sheets.push({ name: `Лист ${idx + 1}`, path: p }));
+  }
+  if (!sheets.length) throw new Error("Файл .xlsx повреждён или не содержит листов");
+
+  const blocks: string[] = [];
+  for (const sh of sheets) {
+    const shDoc = parser.parseFromString(await zip.file(sh.path)!.async("string"), "application/xml");
+    const rows = Array.from(shDoc.getElementsByTagName("*")).filter((el) => el.localName === "row");
+    const lines: string[] = [];
+    for (const row of rows) {
+      const cells = Array.from(row.children).filter((el) => el.localName === "c");
+      const vals: string[] = [];
+      for (const c of cells) {
+        const type = c.getAttribute("t");
+        let val = "";
+        if (type === "s") {
+          const v = Array.from(c.children).find((el) => el.localName === "v");
+          const idx = v ? Number(v.textContent) : NaN;
+          if (!Number.isNaN(idx) && sharedStrings[idx] !== undefined) val = sharedStrings[idx];
+        } else if (type === "inlineStr") {
+          const ts = Array.from(c.getElementsByTagName("*")).filter((el) => el.localName === "t");
+          val = ts.map((t) => t.textContent || "").join("");
+        } else {
+          const v = Array.from(c.children).find((el) => el.localName === "v");
+          if (v?.textContent) val = v.textContent;
+        }
+        val = val.trim();
+        if (val) vals.push(val);
+      }
+      if (vals.length) lines.push(vals.join(" | "));
+    }
+    if (lines.length) {
+      blocks.push(sheets.length > 1 ? `=== ${sh.name} ===\n${lines.join("\n")}` : lines.join("\n"));
+    }
+  }
+  return blocks.join("\n\n");
+}
+
+/** Извлечь текст из файла норматива по расширению */
+export async function extractNormText(name: string, bytes: Uint8Array): Promise<string> {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".pdf")) return extractPdfText(bytes);
+  if (lower.endsWith(".docx")) return extractDocxText(bytes);
+  if (lower.endsWith(".xlsx")) return extractXlsxText(bytes);
+  return decodeText(bytes);
 }
 
 /** Добавить (или обновить, если документ с таким названием уже есть) норматив из текста */
@@ -64,8 +235,8 @@ export function addNorm(title: string, text: string): { doc: NormDoc; updated: b
 
 /** ПК (и браузер): файл из <input type="file"> */
 export async function importNormFile(file: File) {
-  if (!NORM_EXT.test(file.name)) throw new Error(`«${file.name}»: поддерживаются только файлы .txt и .md`);
-  const text = decodeText(new Uint8Array(await file.arrayBuffer()));
+  if (!NORM_EXT.test(file.name)) throw new Error(`«${file.name}»: поддерживаются файлы .txt, .md, .pdf, .docx, .xlsx`);
+  const text = await extractNormText(file.name, new Uint8Array(await file.arrayBuffer()));
   return addNorm(titleFromFile(file.name), text);
 }
 
@@ -80,7 +251,7 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-/** Список .txt/.md в папке Documents/АвторскийНадзор/Нормативы (папка создаётся при первом обращении) */
+/** Список .txt/.md/.pdf/.docx/.xlsx в папке Documents/АвторскийНадзор/Нормативы (папка создаётся при первом обращении) */
 export async function listNativeNormFiles(): Promise<string[]> {
   if (!isNative()) return [];
   try {
@@ -96,7 +267,8 @@ export async function listNativeNormFiles(): Promise<string[]> {
 export async function importNativeNormFile(name: string) {
   const r = await Filesystem.readFile({ path: `${NATIVE_NORMS_DIR}/${name}`, directory: Directory.Documents });
   if (typeof r.data !== "string") throw new Error("Не удалось прочитать файл");
-  return addNorm(titleFromFile(name), decodeText(b64ToBytes(r.data)));
+  const text = await extractNormText(name, b64ToBytes(r.data));
+  return addNorm(titleFromFile(name), text);
 }
 
 /* ---------- Удаление ---------- */
