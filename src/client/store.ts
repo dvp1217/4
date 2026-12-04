@@ -187,7 +187,7 @@ const defaults: Settings = {
   auto: true,
   pullDocs: true,
   tips: true,
-  ghRepo: "dvp1217/Avtornadzor",
+  ghRepo: "dvp1217/4",
   exeUrl: "",
   apkUrl: "",
   lastSync: 0,

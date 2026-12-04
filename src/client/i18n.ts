@@ -86,8 +86,8 @@ function readCached(code: string): Record<string, string> | null {
 /** Источники языковых пакетов: свой сервер → GitHub репозитория → CDN-зеркало */
 const packUrls = (code: string) => [
   `lang/${code}.json`,
-  `https://raw.githubusercontent.com/dvp1217/Avtornadzor/HEAD/public/lang/${code}.json`,
-  `https://cdn.jsdelivr.net/gh/dvp1217/Avtornadzor/public/lang/${code}.json`,
+  `https://raw.githubusercontent.com/dvp1217/4/HEAD/public/lang/${code}.json`,
+  `https://cdn.jsdelivr.net/gh/dvp1217/4/public/lang/${code}.json`,
 ];
 
 export interface LangPack {
