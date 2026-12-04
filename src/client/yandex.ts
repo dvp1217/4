@@ -1,6 +1,7 @@
 import { getBlob, getDB, getSettings, getSyncState, hasBlob, mergeDB, putBlob, replaceDB, setSettings, setSyncState } from "./store";
 import type { DB } from "./types";
 import { mergeById } from "./utils/localList";
+import { t } from "./i18n";
 import { getNormFilesState, normWeight, normsList, setNormFilesState, type NormDoc } from "./utils/norms";
 
 const API = "https://cloud-api.yandex.net/v1/disk";
@@ -19,14 +20,14 @@ async function call(token: string, endpoint: string, params: Record<string, stri
   try {
     r = await fetch(url, { method, headers: { Authorization: `OAuth ${token}` } });
   } catch {
-    throw new YError(0, "Нет связи с Яндекс.Диском (проверьте интернет)");
+    throw new YError(0, t("Нет связи с Яндекс.Диском (проверьте интернет)"));
   }
   if (!r.ok) {
     let m = "";
     try {
       m = (await r.json()).description || "";
     } catch {}
-    const hint = r.status === 401 ? "Токен недействителен — получите новый" : r.status === 404 ? "Не найдено" : m || r.statusText;
+    const hint = r.status === 401 ? t("Токен недействителен — войдите через Яндекс заново") : r.status === 404 ? t("Не найдено") : m || r.statusText;
     throw new YError(r.status, hint);
   }
   if (r.status === 204) return null;
@@ -57,14 +58,14 @@ export async function uploadFile(token: string, path: string, blob: Blob) {
   try {
     r = await fetch(href, { method: "PUT", body: blob });
   } catch {
-    throw new YError(0, "Не удалось отправить файл на Яндекс.Диск");
+    throw new YError(0, t("Не удалось отправить файл на Яндекс.Диск"));
   }
-  if (!r.ok) throw new YError(r.status, "Ошибка загрузки файла: " + r.status);
+  if (!r.ok) throw new YError(r.status, t("Ошибка загрузки файла: {s}", { s: r.status }));
 }
 export async function downloadFile(token: string, path: string): Promise<Blob> {
   const { href } = await call(token, "/resources/download", { path });
   const r = await fetch(href);
-  if (!r.ok) throw new YError(r.status, "Ошибка скачивания: " + r.status);
+  if (!r.ok) throw new YError(r.status, t("Ошибка скачивания: {s}", { s: r.status }));
   return r.blob();
 }
 export async function listFolder(token: string, path: string) {
@@ -77,6 +78,17 @@ export async function listFolder(token: string, path: string) {
   return ((r?._embedded?.items as any[]) || []).filter((i) => i.type === "file") as { name: string; path: string; size: number; modified: string }[];
 }
 export const removeFile = (token: string, path: string) => call(token, "/resources", { path, permanently: "true" }, "DELETE");
+
+/** Список подпапок папки (для выбора папки синхронизации на Диске) */
+export async function listDirs(token: string, path: string) {
+  const r = await call(token, "/resources", {
+    path,
+    limit: "500",
+    sort: "name",
+    fields: "_embedded.items.name,_embedded.items.path,_embedded.items.type",
+  });
+  return ((r?._embedded?.items as any[]) || []).filter((i) => i.type === "dir") as { name: string; path: string }[];
+}
 
 /** Получить файл вложения: сначала локально, затем (если подключён Диск) — с Диска */
 export async function fetchBlobAny(blobId: string): Promise<Blob | undefined> {
@@ -130,9 +142,9 @@ async function pullModules(token: string, remoteNorms: NormDoc[], log: (m: strin
       const text = await (await downloadFile(token, n.path)).text();
       norms[i] = { ...n, text, size: text.length };
       got++;
-      log(`↓ норматив: ${n.title}`);
+      log(t("↓ норматив: {x}", { x: n.title }));
     } catch (e: any) {
-      log(`⚠ Текст норматива «${n.title}» не получен: ${e.message}`);
+      log(t("⚠ Текст норматива «{x}» не получен: {msg}", { x: n.title, msg: e.message }));
     }
   }
   normsList.setAll(norms);
@@ -147,7 +159,7 @@ async function buildModulesPayload(token: string, root: string, remoteNorms: Nor
   const inline = { ...base, norms, normsMode: "inline" };
   if (jsonSize(inline) <= SYNC_INLINE_LIMIT) return inline;
 
-  log("Файл данных больше 10 МБ — тексты нормативов сохраняю отдельными файлами (norms/)…");
+  log(t("Файл данных больше 10 МБ — тексты нормативов сохраняю отдельными файлами (norms/)…"));
   await ensureFolder(token, join(root, "norms"));
   const st = getNormFilesState();
   let up = 0;
@@ -163,7 +175,7 @@ async function buildModulesPayload(token: string, root: string, remoteNorms: Nor
     await uploadFile(token, join(root, "norms", `${n.id}.txt`), new Blob([n.text], { type: "text/plain;charset=utf-8" }));
     st[n.id] = n.updatedAt;
     up++;
-    log(`↑ норматив: ${n.title}`);
+    log(t("↑ норматив: {x}", { x: n.title }));
     setNormFilesState(st);
   }
   setNormFilesState(st);
@@ -173,17 +185,17 @@ async function buildModulesPayload(token: string, root: string, remoteNorms: Nor
 let running = false;
 /** Двусторонняя синхронизация: слияние по времени изменения записей + обмен файлами */
 export async function syncNow(log: (m: string) => void) {
-  if (running) throw new Error("Синхронизация уже выполняется");
+  if (running) throw new Error(t("Синхронизация уже выполняется"));
   const s = getSettings();
-  if (!s.token) throw new Error("Сначала подключите Яндекс.Диск (токен)");
+  if (!s.token) throw new Error(t("Сначала подключите Яндекс.Диск"));
   running = true;
   try {
     const { token, root } = s;
-    log("Проверяю папку на Диске…");
+    log(t("Проверяю папку на Диске…"));
     await ensureFolder(token, root);
     await ensureFolder(token, join(root, "blobs"));
 
-    log("Читаю данные с Диска…");
+    log(t("Читаю данные с Диска…"));
     let remote: DB | null = null;
     let remoteNorms: NormDoc[] = [];
     try {
@@ -196,9 +208,9 @@ export async function syncNow(log: (m: string) => void) {
     }
     const merged = mergeDB(getDB(), remote);
     replaceDB(merged);
-    log(remote ? "Данные объединены" : "На Диске пока пусто — загружаю с этого устройства");
+    log(remote ? t("Данные объединены") : t("На Диске пока пусто — загружаю с этого устройства"));
     const mod = await pullModules(token, remoteNorms, log);
-    log(`Нормативы: ${mod.norms}${mod.got ? `, получено текстов: ${mod.got}` : ""}`);
+    log(t("Нормативы: {n}", { n: mod.norms }) + (mod.got ? t(", получено текстов: {n}", { n: mod.got }) : ""));
 
     const st = getSyncState();
     const recs = [...merged.photos, ...merged.docs, ...merged.sketches].filter((r) => !r.deleted && r.blobId);
@@ -229,7 +241,7 @@ export async function syncNow(log: (m: string) => void) {
         }
       } catch (e: any) {
         fail++;
-        log(`⚠ Пропуск файла: ${e.message}`);
+        log(t("⚠ Пропуск файла: {msg}", { msg: e.message }));
       }
     }
     for (const id of [...st.pendingDelete]) {
@@ -240,11 +252,11 @@ export async function syncNow(log: (m: string) => void) {
     }
     setSyncState(st);
 
-    log("Сохраняю данные на Диск…");
-    const payload = await buildModulesPayload(token, root, remoteNorms, log, { version: 1, savedAt: Date.now(), device: s.device || "устройство", db: getDB() });
+    log(t("Сохраняю данные на Диск…"));
+    const payload = await buildModulesPayload(token, root, remoteNorms, log, { version: 1, savedAt: Date.now(), device: s.device || t("устройство"), db: getDB() });
     await uploadFile(token, join(root, "db.json"), new Blob([JSON.stringify(payload)], { type: "application/json" }));
     setSettings({ lastSync: Date.now() });
-    log(`Готово: отправлено файлов ${up}, получено ${down}${fail ? `, ошибок ${fail}` : ""}`);
+    log(t("Готово: отправлено файлов {u}, получено {d}", { u: up, d: down }) + (fail ? t(", ошибок {n}", { n: fail }) : ""));
     return { up, down, fail };
   } finally {
     running = false;

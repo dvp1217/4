@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Info, Lightbulb, Plus, Trash2, X } from "lucide-react";
 import { onToast, uid, useBlobUrl, useSettings } from "../store";
+import { t } from "../i18n";
 
 /* ---- Подсказка (i) — открывается по нажатию, работает на телефоне ---- */
 export function Hint({ text, title }: { text: ReactNode; title?: string }) {
@@ -18,7 +19,7 @@ export function Hint({ text, title }: { text: ReactNode; title?: string }) {
           setOpen(true);
         }}
         className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-sage-500 hover:bg-sage-100"
-        aria-label="Подсказка"
+        aria-label={t("Подсказка")}
       >
         <Info size={14} />
       </button>
@@ -29,7 +30,7 @@ export function Hint({ text, title }: { text: ReactNode; title?: string }) {
             className="absolute inset-x-3 bottom-4 mx-auto max-w-md rounded-xl border border-sage-200 bg-white p-4 text-sm leading-relaxed text-stone-700 shadow-xl"
           >
             <div className="mb-1 flex items-center gap-2 font-semibold text-sage-700">
-              <Lightbulb size={16} /> {title || "Подсказка"}
+              <Lightbulb size={16} /> {title || t("Подсказка")}
               <button className="ml-auto text-stone-400 hover:text-stone-600" onClick={() => setOpen(false)}>
                 <X size={18} />
               </button>
@@ -139,7 +140,7 @@ export function Toaster() {
 
 export function BlobImg({ blobId, className, alt }: { blobId: string; className?: string; alt?: string }) {
   const url = useBlobUrl(blobId);
-  if (!url) return <div className={"flex items-center justify-center bg-sand-100 text-xs text-stone-400 " + className}>загрузка…</div>;
+  if (!url) return <div className={"flex items-center justify-center bg-sand-100 text-xs text-stone-400 " + className}>{t("загрузка…")}</div>;
   return <img src={url} alt={alt || ""} className={className} loading="lazy" />;
 }
 

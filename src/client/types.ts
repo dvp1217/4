@@ -25,14 +25,12 @@ export interface Contact {
   role: string;
   phone: string;
 }
-/** Города, по которым делятся объекты */
-export const CITIES = ["Казань", "Набережные Челны", "Нижнекамск", "Заинск"] as const;
-export type City = (typeof CITIES)[number];
-export const isCity = (v: unknown): v is City => (CITIES as readonly string[]).includes(v as string);
+/** Город объекта задаётся пользователем свободно (шаблонного списка нет) */
+export const normCity = (v: unknown): string => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 
 export interface SiteObject extends Base {
-  /** город объекта; у старых объектов (созданных до появления списка) может быть пустым */
-  city?: City | "";
+  /** город объекта — свободный текст; может быть пустым («Без города») */
+  city?: string;
   name: string;
   address: string;
   status: "active" | "paused" | "done";
@@ -140,4 +138,21 @@ export interface Settings {
   exeUrl: string;
   apkUrl: string;
   lastSync: number;
+  /** язык интерфейса (код пакета; ru — по умолчанию) */
+  lang: string;
+  /** тема оформления */
+  theme: "light" | "dark" | "auto";
+  /** акцентная палитра */
+  accent: "sage" | "blue" | "graphite" | "terra" | "violet";
+  /** масштаб шрифта интерфейса */
+  fontScale: number;
+  /** автоблокировка PIN через N минут в фоне (0 — выключена) */
+  autoLockMin: number;
+  /** интервал автообмена с Диском, минут */
+  syncEveryMin: number;
+  /** отправлять изменения на Диск через минуту после правок */
+  syncOnEdit: boolean;
+  /** данные аккаунта Яндекса (для отображения) */
+  yaLogin: string;
+  yaName: string;
 }

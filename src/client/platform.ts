@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { t } from "./i18n";
 
 export const isNative = () => {
   try {
@@ -30,7 +31,7 @@ export async function saveFile(name: string, blob: Blob) {
   if (isNative()) {
     const data = await blobToBase64(blob);
     const r = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
-    await Share.share({ title: name, url: r.uri, dialogTitle: "Сохранить или отправить файл" });
+    await Share.share({ title: name, url: r.uri, dialogTitle: t("Сохранить или отправить файл") });
     return;
   }
   const url = URL.createObjectURL(blob);

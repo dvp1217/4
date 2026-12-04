@@ -9,6 +9,7 @@ import SketchesTab from "./SketchesTab";
 import ExchangeTab from "./ExchangeTab";
 import { DOC_GROUPS } from "../docKinds";
 import { useDB } from "../store";
+import { t } from "../i18n";
 
 const TABS = [
   { k: "info", l: "Информация", i: Info },
@@ -31,16 +32,16 @@ export default function ObjectPage({ id, onBack }: { id: string; onBack: () => v
   if (!obj) {
     return (
       <div className="p-6 text-center text-stone-500">
-        Объект не найден. <button className="underline" onClick={onBack}>К списку</button>
+        {t("Объект не найден.")} <button className="underline" onClick={onBack}>{t("К списку")}</button>
       </div>
     );
   }
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-3 flex items-center gap-2">
-        <button className="btn btn-sm" onClick={onBack}><ArrowLeft size={15} /> Объекты</button>
+        <button className="btn btn-sm" onClick={onBack}><ArrowLeft size={15} /> {t("Объекты")}</button>
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-sage-900 sm:text-lg">{obj.name || "Новый объект"}</h2>
+          <h2 className="truncate text-base font-semibold text-sage-900 sm:text-lg">{obj.name || t("Новый объект")}</h2>
           <p className="truncate text-xs text-stone-500">{[obj.city, obj.address].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
@@ -48,7 +49,7 @@ export default function ObjectPage({ id, onBack }: { id: string; onBack: () => v
         <div className="flex gap-1.5">
           {TABS.map(({ k, l, i: Icon }) => (
             <button key={k} onClick={() => setTab(k)} className={"flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition " + (tab === k ? "bg-sage-600 text-white shadow" : "bg-white text-stone-600 hover:bg-sage-50 border border-sand-200")}>
-              <Icon size={16} /> {l}
+              <Icon size={16} /> {t(l)}
             </button>
           ))}
         </div>

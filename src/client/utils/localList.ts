@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { toast } from "../store";
+import { t } from "../i18n";
 
 /** Запись списка, хранящегося в localStorage и синхронизируемого между устройствами */
 export interface ListRec {
@@ -42,7 +43,7 @@ export function createLocalList<T extends ListRec>(key: string, isValid: (x: any
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
-      toast("Не удалось сохранить: переполнено хранилище устройства. Удалите ненужные документы.");
+      toast(t("Не удалось сохранить: переполнено хранилище устройства. Удалите ненужные документы."));
       return false;
     }
     all = next;

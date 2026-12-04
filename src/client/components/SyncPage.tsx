@@ -1,25 +1,32 @@
 import { useState } from "react";
-import { CheckCircle2, CloudOff, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CloudOff, Folder, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { setSettings, toast, useSettings } from "../store";
 import { diskInfo, syncNow } from "../yandex";
-import { Field, Section, Tip, TextField } from "./ui";
+import { signOut, startOAuth } from "../auth";
+import { Field, Modal, Section, Tip, TextField } from "./ui";
 import { ImportBox } from "./ExchangeTab";
+import DiskPicker from "./DiskPicker";
+import { t } from "../i18n";
 
 export default function SyncPage() {
   const s = useSettings();
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState("");
+  const [picker, setPicker] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const add = (m: string) => setLog((l) => [...l.slice(-80), m]);
 
   const check = async () => {
     try {
       const r = await diskInfo(s.token);
-      setUser(r?.user?.display_name || r?.user?.login || "подключено");
-      toast("Яндекс.Диск подключён ✓");
+      const name = r?.user?.display_name || r?.user?.login || t("подключено");
+      setUser(name);
+      setSettings({ yaLogin: r?.user?.login || s.yaLogin, yaName: r?.user?.display_name || s.yaName });
+      toast(t("Яндекс.Диск подключён ✓"));
     } catch (e: any) {
       setUser("");
-      toast("Ошибка: " + e.message);
+      toast(t("Ошибка: {msg}", { msg: e.message }));
     }
   };
   const run = async () => {
@@ -27,30 +34,44 @@ export default function SyncPage() {
     setLog([]);
     try {
       await syncNow(add);
-      toast("Синхронизация завершена");
+      toast(t("Синхронизация завершена"));
     } catch (e: any) {
       add("✖ " + e.message);
-      toast("Ошибка синхронизации: " + e.message);
+      toast(t("Ошибка синхронизации: {msg}", { msg: e.message }));
     } finally {
       setBusy(false);
     }
   };
-  const authUrl = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(s.clientId)}`;
+  const reconnect = async () => {
+    try {
+      const token = await startOAuth(s.clientId);
+      if (token) {
+        setSettings({ token });
+        await check();
+        toast(t("Аккаунт переподключён"));
+      }
+    } catch (e: any) {
+      toast(t("Ошибка: {msg}", { msg: e.message }));
+    }
+  };
+
+  const account = user || s.yaName || s.yaLogin;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Tip title="Как работает синхронизация">
-        Приложение на ПК и на Android обмениваются данными напрямую через ваш Яндекс.Диск — никаких других серверов нет. На Диске создаётся папка с файлом данных (объекты по городам, журнал, нормативы) и вложениями; если файл данных вырастает больше 10 МБ, тексты нормативов автоматически уходят в подпапку norms/. На каждом устройстве один раз подключите один и тот же аккаунт Яндекса и нажмите «Синхронизировать». При конфликте побеждает запись, изменённая позже.
+      <Tip title={t("Как работает синхронизация")}>
+        {t("Приложение на ПК и на Android обменивается данными напрямую через ваш Яндекс.Диск — никаких других серверов нет. На Диске создаётся выбранная вами папка с файлом данных (объекты, журнал, нормативы) и вложениями; если файл данных вырастает больше 10 МБ, тексты нормативов автоматически уходят в подпапку norms/. Подключите один и тот же аккаунт и папку на всех устройствах. При конфликте побеждает запись, изменённая позже.")}
       </Tip>
 
       <div className={"flex items-center gap-3 rounded-xl border p-4 " + (s.token ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")}>
-        {s.token ? <CheckCircle2 className="text-emerald-600" /> : <CloudOff className="text-amber-600" />}
-        <div className="flex-1 text-sm">
-          <div className="font-semibold">{s.token ? "Яндекс.Диск подключён" + (user ? `: ${user}` : "") : "Яндекс.Диск не подключён"}</div>
-          <div className="text-xs text-stone-600">Последняя синхронизация: {s.lastSync ? new Date(s.lastSync).toLocaleString("ru-RU") : "ещё не было"}</div>
+        {s.token ? <CheckCircle2 className="shrink-0 text-emerald-600" /> : <CloudOff className="shrink-0 text-amber-600" />}
+        <div className="min-w-0 flex-1 text-sm">
+          <div className="font-semibold">{s.token ? t("Яндекс.Диск подключён") + (account ? `: ${account}` : "") : t("Яндекс.Диск не подключён")}</div>
+          <div className="truncate text-xs text-stone-600">{t("Папка")}: {s.root}</div>
+          <div className="text-xs text-stone-600">{t("Последняя синхронизация")}: {s.lastSync ? new Date(s.lastSync).toLocaleString("ru-RU") : t("ещё не было")}</div>
         </div>
-        <button className="btn btn-primary" disabled={!s.token || busy} onClick={run}>
-          <RefreshCw size={16} className={busy ? "animate-spin" : ""} /> Синхронизировать
+        <button className="btn btn-primary shrink-0" disabled={!s.token || busy} onClick={run}>
+          <RefreshCw size={16} className={busy ? "animate-spin" : ""} /> {t("Синхронизировать")}
         </button>
       </div>
 
@@ -58,42 +79,58 @@ export default function SyncPage() {
         <pre className="max-h-48 overflow-auto rounded-xl bg-sage-900 p-3 text-xs leading-relaxed text-sage-100">{log.join("\n")}</pre>
       )}
 
-      <Section title="Подключение (один раз на каждом устройстве)" hint="Токен — это ключ доступа к вашему Диску. Он хранится только на этом устройстве.">
-        <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
-          <li>
-            Откройте <a className="font-medium text-sage-700 underline" href="https://oauth.yandex.ru/client/new" target="_blank" rel="noreferrer">oauth.yandex.ru/client/new <ExternalLink size={12} className="inline" /></a> и создайте приложение: название любое, платформа — «Веб-сервисы», Callback URI — кнопка «Подставить URL для разработки».
-          </li>
-          <li>В правах доступа добавьте «Яндекс.Диск REST API → Чтение всего Диска» и «Запись в любое место на Диске» (или только «Доступ к папке приложения» — тогда укажите папку <code className="rounded bg-sand-100 px-1">app:/</code> ниже).</li>
-          <li>Скопируйте <b>ID приложения</b> в поле ниже и нажмите «Получить токен». Разрешите доступ и скопируйте токен, показанный на странице Яндекса.</li>
-          <li>Вставьте токен в поле «Токен» и нажмите «Проверить». Повторите на втором устройстве (ID и токен можно использовать те же).</li>
-        </ol>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="ID приложения (client_id)" value={s.clientId} onChange={(v) => setSettings({ clientId: v.trim() })} placeholder="3f9a1c0b7d2e4a5f8c6d1e2b3a4f5c6d" />
-          <Field label="Токен доступа">
-            <input className="input" type="password" value={s.token} onChange={(e) => setSettings({ token: e.target.value.trim() })} placeholder="y0_AgAAAA…" autoComplete="off" />
-          </Field>
+      <Section title={t("Аккаунт и папка")} hint={t("Авторизация выполняется на странице Яндекса; приложение получает только токен доступа к Диску. Токен хранится на этом устройстве.")}>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary" disabled={!s.token} onClick={check}><ShieldCheck size={16} /> {t("Проверить подключение")}</button>
+          <button className="btn" disabled={!s.token} onClick={() => setPicker(true)}><Folder size={16} /> {t("Сменить папку на Диске")}</button>
+          <button className="btn" onClick={reconnect}><RefreshCw size={16} /> {t("Переподключить аккаунт")}</button>
+          <button className="btn btn-danger" disabled={!s.token} onClick={() => { if (window.confirm(t("Выйти из аккаунта Яндекса? PIN-код будет сброшен, данные останутся на устройстве. Вход — заново через Яндекс."))) signOut(); }}>
+            <LogOut size={16} /> {t("Выйти из аккаунта")}
+          </button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a className={"btn " + (s.clientId ? "" : "pointer-events-none opacity-50")} href={authUrl} target="_blank" rel="noreferrer"><ShieldCheck size={16} /> Получить токен</a>
-          <button className="btn btn-primary" disabled={!s.token} onClick={check}>Проверить подключение</button>
-          <button className="btn btn-danger" disabled={!s.token} onClick={() => { setSettings({ token: "" }); setUser(""); }}>Отключить</button>
-        </div>
+        <button className="mt-3 text-xs text-stone-400 underline" onClick={() => setAdvanced(!advanced)}>{t("Дополнительно: ID приложения и токен вручную")}</button>
+        {advanced && (
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <TextField label={t("ID приложения (client_id)")} value={s.clientId} onChange={(v) => setSettings({ clientId: v.trim() })} placeholder="a1b2c3d4e5f6…" hint={t("Создаётся один раз на oauth.yandex.ru/client/new; используется на всех устройствах.")} />
+            <Field label={t("Токен доступа")}>
+              <input className="input" type="password" value={s.token} onChange={(e) => setSettings({ token: e.target.value.trim() })} placeholder="y0_AgAAAA…" autoComplete="off" />
+            </Field>
+          </div>
+        )}
       </Section>
 
-      <Section title="Параметры">
+      <Section title={t("Параметры синхронизации")}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Папка на Яндекс.Диске" value={s.root} onChange={(v) => setSettings({ root: v.trim() })} placeholder="disk:/АвторскийНадзор" hint="Путь вида disk:/Папка. Должен совпадать на всех устройствах. Для доступа только к папке приложения укажите app:/" />
-          <TextField label="Название этого устройства" value={s.device} onChange={(v) => setSettings({ device: v })} placeholder="Рабочий ноутбук / Телефон" />
+          <TextField label={t("Папка на Яндекс.Диске")} value={s.root} onChange={(v) => setSettings({ root: v.trim() })} placeholder="disk:/АвторскийНадзор" hint={t("Путь вида disk:/Папка. Должен совпадать на всех устройствах. Для доступа только к папке приложения укажите app:/АвторскийНадзор")} />
+          <TextField label={t("Название этого устройства")} value={s.device} onChange={(v) => setSettings({ device: v })} placeholder={t("Рабочий ноутбук / Телефон")} />
         </div>
         <div className="mt-3 space-y-2 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#4a6a5d]" checked={s.auto} onChange={(e) => setSettings({ auto: e.target.checked })} /> Синхронизировать автоматически при запуске и каждые 5 минут</label>
-          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#4a6a5d]" checked={s.pullDocs} onChange={(e) => setSettings({ pullDocs: e.target.checked })} /> Скачивать файлы ПД и РД на это устройство (выключите на телефоне, чтобы экономить память — файлы подгрузятся при открытии)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.auto} onChange={(e) => setSettings({ auto: e.target.checked })} /> {t("Синхронизировать автоматически при запуске и периодически")}</label>
+          {s.auto && (
+            <label className="flex flex-wrap items-center gap-2 pl-6 text-stone-600">
+              {t("Интервал")}
+              <select className="input !w-auto !py-1 text-sm" value={String(s.syncEveryMin)} onChange={(e) => setSettings({ syncEveryMin: Number(e.target.value) })}>
+                <option value="1">{t("1 минута")}</option>
+                <option value="5">{t("5 минут")}</option>
+                <option value="15">{t("15 минут")}</option>
+                <option value="30">{t("30 минут")}</option>
+              </select>
+            </label>
+          )}
+          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.syncOnEdit} onChange={(e) => setSettings({ syncOnEdit: e.target.checked })} /> {t("Отправлять изменения на Диск через минуту после правок")}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.pullDocs} onChange={(e) => setSettings({ pullDocs: e.target.checked })} /> {t("Скачивать файлы ПД и РД на это устройство (выключите на телефоне, чтобы экономить память — файлы подгрузятся при открытии)")}</label>
         </div>
       </Section>
 
-      <Section title="Импорт пакета объекта" hint="Пакет — архив, выгруженный из вкладки «Обмен» объекта.">
+      <Section title={t("Импорт пакета объекта")} hint={t("Пакет — архив, выгруженный из вкладки «Обмен» объекта.")}>
         <ImportBox />
       </Section>
+
+      {picker && (
+        <Modal title={t("Выбор папки на Яндекс.Диске")} onClose={() => setPicker(false)} wide>
+          <DiskPicker token={s.token} initial={s.root} onPick={(root) => { setSettings({ root }); setPicker(false); toast(t("Папка изменена: {p} — выполните синхронизацию", { p: root })); }} />
+        </Modal>
+      )}
     </div>
   );
 }

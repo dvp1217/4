@@ -8,6 +8,7 @@ import { downloadFile, fetchBlobAny, join, listFolder } from "../yandex";
 import { DOC_GROUPS, DOC_KINDS } from "../docKinds";
 import { exportDocsZip, importDocsZip } from "../pack";
 import { uploadToDisk } from "./ExchangeTab";
+import { t } from "../i18n";
 
 /**
  * Универсальное хранилище файлов объекта. Один и тот же компонент обслуживает вкладки
@@ -56,7 +57,7 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
           fileName, mime: blob.type || f.type || "application/octet-stream", size: blob.size, blobId: id,
         });
       }
-      toast(`Загружено файлов: ${files.length}. Реквизиты можно заполнить по кнопке ✎`);
+      toast(t("Загружено файлов: {n}. Реквизиты можно заполнить по кнопке ✎", { n: files.length }));
     } catch (e: any) {
       toast("Не удалось загрузить: " + (e?.message || e));
     } finally {
@@ -75,12 +76,12 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
     }
   };
   const doImport = (blob: Blob) =>
-    run("Импорт", async () => {
+    run(t("Импорт"), async () => {
       const n = await importDocsZip(obj.id, kind, blob);
-      toast(n ? `Импортировано файлов: ${n}` : "Новых файлов нет — всё уже есть в приложении");
+      toast(n ? t("Импортировано файлов: {n}", { n }) : t("Новых файлов нет — всё уже есть в приложении"));
     });
   const openDiskList = () =>
-    run("Чтение папки на Диске", async () => {
+    run(t("Чтение папки на Диске"), async () => {
       try {
         const items = await listFolder(s.token, join(s.root, "Экспорт"));
         setDiskList(items.filter((i) => i.name.toLowerCase().endsWith(".zip") && i.name.startsWith(prefix)));
@@ -92,7 +93,7 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
   const open = async (d: DocRec, download = false) => {
     try {
       const b = await fetchBlobAny(d.blobId);
-      if (!b) return toast("Файл не найден на устройстве. Выполните синхронизацию.");
+      if (!b) return toast(t("Файл не найден на устройстве. Выполните синхронизацию."));
       const blob = b.type ? b : new Blob([b], { type: d.mime });
       download ? await saveFile(d.fileName, blob) : await openFile(d.fileName, blob);
     } catch (e: any) {
@@ -102,13 +103,13 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
 
   return (
     <div className="space-y-4">
-      <Tip title={tip.tipTitle}>{kinds.length > 1 ? tip.tip : cfg.tip}</Tip>
+      <Tip title={t(tip.tipTitle)}>{t(kinds.length > 1 ? tip.tip : cfg.tip)}</Tip>
 
       {kinds.length > 1 && (
         <div className="flex gap-2">
           {kinds.map((k) => (
             <button key={k} onClick={() => { setKind(k); setSec(""); }} className={"flex-1 rounded-xl border px-3 py-2.5 text-sm font-semibold " + (kind === k ? "border-sage-600 bg-sage-600 text-white" : "border-sand-300 bg-white text-stone-600")}>
-              {DOC_KINDS[k].label}
+              {t(DOC_KINDS[k].label)}
               <span className="ml-2 opacity-70">{all.filter((d) => d.kind === k).length}</span>
             </button>
           ))}
@@ -118,28 +119,28 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
       <div className="card flex flex-wrap items-end gap-3 p-3">
         <div className="relative min-w-40 flex-1">
           <Search size={14} className="absolute left-2.5 top-3 text-stone-400" />
-          <input className="input pl-8" placeholder="Поиск по номеру, названию…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input pl-8" placeholder={t("Поиск по номеру, названию…")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <select className="input w-auto max-w-full sm:max-w-xs" value={sec} onChange={(e) => setSec(e.target.value)}>
-          <option value="">Все разделы</option>
-          {cfg.sections.map((s) => <option key={s}>{s}</option>)}
+          <option value="">{t("Все разделы")}</option>
+          {cfg.sections.map((s) => <option key={s} value={s}>{t(s)}</option>)}
         </select>
         <input ref={ref} type="file" multiple accept={cfg.accept || undefined} className="hidden" onChange={(e) => add(e.target.files)} />
-        <button className="btn btn-primary" disabled={busy} onClick={() => ref.current?.click()}><FilePlus2 size={16} /> {busy ? "Загрузка…" : "Загрузить файлы"}</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => ref.current?.click()}><FilePlus2 size={16} /> {busy ? t("Загрузка…") : t("Загрузить файлы")}</button>
       </div>
 
       <div className="card flex flex-wrap items-center gap-2 p-3">
-        <span className="mr-1 text-xs font-medium text-stone-600">Обмен:</span>
-        <button className="btn btn-sm" disabled={!!status || !all.length} onClick={() => run("Сборка архива", async () => saveFile(zipName, await exportDocsZip(obj.id, kinds, setStatus)))}><FileArchive size={14} /> Экспорт ZIP</button>
-        <button className="btn btn-sm" disabled={!!status || !all.length || !s.token} title={s.token ? "" : "Подключите Яндекс.Диск в разделе «Яндекс.Диск»"} onClick={() => run("Отправка на Яндекс.Диск", async () => { await uploadToDisk(zipName, await exportDocsZip(obj.id, kinds, setStatus)); toast("Архив загружен на Яндекс.Диск (папка «Экспорт»)"); })}><CloudUpload size={14} /> На Яндекс.Диск</button>
+        <span className="mr-1 text-xs font-medium text-stone-600">{t("Обмен:")}</span>
+        <button className="btn btn-sm" disabled={!!status || !all.length} onClick={() => run(t("Сборка архива"), async () => saveFile(zipName, await exportDocsZip(obj.id, kinds, setStatus)))}><FileArchive size={14} /> {t("Экспорт ZIP")}</button>
+        <button className="btn btn-sm" disabled={!!status || !all.length || !s.token} title={s.token ? "" : "Подключите Яндекс.Диск в разделе «Яндекс.Диск»"} onClick={() => run(t("Отправка на Яндекс.Диск"), async () => { await uploadToDisk(zipName, await exportDocsZip(obj.id, kinds, setStatus)); toast(t("Архив загружен на Яндекс.Диск (папка «Экспорт»)")); })}><CloudUpload size={14} /> {t("На Яндекс.Диск")}</button>
         <input ref={zipRef} type="file" accept=".zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) doImport(f); }} />
-        <button className="btn btn-sm" disabled={!!status} onClick={() => zipRef.current?.click()}><FolderInput size={14} /> Импорт ZIP</button>
-        <button className="btn btn-sm" disabled={!!status || !s.token} onClick={openDiskList}><CloudDownload size={14} /> Импорт с Яндекс.Диска</button>
-        <span className="ml-auto text-xs text-stone-500">{status ? `⏳ ${status}…` : `Файлов в разделе: ${all.length}`}</span>
+        <button className="btn btn-sm" disabled={!!status} onClick={() => zipRef.current?.click()}><FolderInput size={14} /> {t("Импорт ZIP")}</button>
+        <button className="btn btn-sm" disabled={!!status || !s.token} onClick={openDiskList}><CloudDownload size={14} /> {t("Импорт с Яндекс.Диска")}</button>
+        <span className="ml-auto text-xs text-stone-500">{status ? `⏳ ${status}…` : t("Файлов в разделе: {n}", { n: all.length })}</span>
       </div>
 
       {list.length === 0 ? (
-        <Empty icon={<FileText size={34} />} title={`В разделе ${cfg.emptyIn} пока пусто`} text="Загрузите файлы кнопкой выше или синхронизируйтесь с Яндекс.Диском." />
+        <Empty icon={<FileText size={34} />} title={t("В разделе {x} пока пусто", { x: t(cfg.emptyIn) })} text={t("Загрузите файлы кнопкой выше или синхронизируйтесь с Яндекс.Диском.")} />
       ) : (
         <div className="space-y-2">
           {list.map((d) => (
@@ -154,9 +155,9 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
                 {d.note && <div className="mt-1 text-xs text-stone-600">{d.note}</div>}
               </button>
               <div className="flex gap-1.5">
-                <button className="btn btn-sm" title="Скачать" onClick={() => open(d, true)}><Download size={14} /></button>
-                <button className="btn btn-sm" title="Изменить" onClick={() => setEdit(d)}><Pencil size={14} /></button>
-                <button className="btn btn-danger btn-sm" title="Удалить" onClick={() => window.confirm("Удалить файл?") && removeRec("docs", d.id)}><Trash2 size={14} /></button>
+                <button className="btn btn-sm" title={t("Скачать")} onClick={() => open(d, true)}><Download size={14} /></button>
+                <button className="btn btn-sm" title={t("Изменить")} onClick={() => setEdit(d)}><Pencil size={14} /></button>
+                <button className="btn btn-danger btn-sm" title={t("Удалить")} onClick={() => window.confirm(t("Удалить файл?")) && removeRec("docs", d.id)}><Trash2 size={14} /></button>
               </div>
             </div>
           ))}
@@ -164,11 +165,11 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
       )}
 
       {diskList && (
-        <Modal title={`Архивы «${group.l}» на Яндекс.Диске`} onClose={() => setDiskList(null)}>
-          {diskList.length === 0 && <p className="text-sm text-stone-500">Архивов не найдено. Сначала выгрузите архив кнопкой «На Яндекс.Диск» (на другом устройстве). Обычные файлы раздела приходят сами при синхронизации.</p>}
+        <Modal title={t("Архивы «{g}» на Яндекс.Диске", { g: t(group.l) })} onClose={() => setDiskList(null)}>
+          {diskList.length === 0 && <p className="text-sm text-stone-500">{t("Архивов не найдено. Сначала выгрузите архив кнопкой «На Яндекс.Диск» (на другом устройстве). Обычные файлы раздела приходят сами при синхронизации.")}</p>}
           <div className="space-y-2">
             {diskList.map((i) => (
-              <button key={i.path} className="card flex w-full items-center justify-between p-3 text-left hover:bg-sand-50" onClick={() => { setDiskList(null); run("Скачивание с Диска", async () => { await doImport(await downloadFile(s.token, i.path)); }); }}>
+              <button key={i.path} className="card flex w-full items-center justify-between p-3 text-left hover:bg-sand-50" onClick={() => { setDiskList(null); run(t("Скачивание с Диска"), async () => { await doImport(await downloadFile(s.token, i.path)); }); }}>
                 <span className="truncate text-sm font-medium">{i.name}</span>
                 <span className="ml-2 shrink-0 text-xs text-stone-500">{fmtSize(i.size)}</span>
               </button>
@@ -201,26 +202,26 @@ function DocModal({ d, kinds, onClose }: { d: DocRec; kinds: DocKind[]; onClose:
   const cfg = DOC_KINDS[x.kind];
   const p = (v: Partial<DocRec>) => setX((o) => ({ ...o, ...v }));
   return (
-    <Modal title="Карточка документа" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Отмена</button><button className="btn btn-primary" onClick={() => { save("docs", x); onClose(); }}>Сохранить</button></>}>
+    <Modal title={t("Карточка документа")} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{t("Отмена")}</button><button className="btn btn-primary" onClick={() => { save("docs", x); onClose(); }}>{t("Сохранить")}</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {kinds.length > 1 && (
-          <Field label="Тип">
+          <Field label={t("Тип")}>
             <select className="input" value={x.kind} onChange={(e) => p({ kind: e.target.value as DocKind, section: "" })}>
-              {kinds.map((k) => <option key={k} value={k}>{DOC_KINDS[k].label}</option>)}
+              {kinds.map((k) => <option key={k} value={k}>{t(DOC_KINDS[k].label)}</option>)}
             </select>
           </Field>
         )}
-        <Field label="Раздел / марка" className={kinds.length > 1 ? "" : "sm:col-span-2"}>
+        <Field label={t("Раздел / марка")} className={kinds.length > 1 ? "" : "sm:col-span-2"}>
           <select className="input" value={x.section} onChange={(e) => p({ section: e.target.value })}>
             <option value="">—</option>
-            {cfg.sections.map((s) => <option key={s}>{s}</option>)}
+            {cfg.sections.map((s) => <option key={s} value={s}>{t(s)}</option>)}
           </select>
         </Field>
-        <TextField label={cfg.codeLabel} value={x.code} onChange={(v) => p({ code: v })} placeholder={cfg.codePh} />
-        <TextField label={cfg.revLabel} value={x.rev} onChange={(v) => p({ rev: v })} placeholder={cfg.revPh} />
-        <TextField label={cfg.nameLabel} value={x.name} onChange={(v) => p({ name: v })} className="sm:col-span-2" placeholder={cfg.namePh} />
-        <TextField label={cfg.dateLabel} type="date" value={x.date} onChange={(v) => p({ date: v })} />
-        <TextField label="Примечание" value={x.note} onChange={(v) => p({ note: v })} placeholder={cfg.notePh} />
+        <TextField label={t(cfg.codeLabel)} value={x.code} onChange={(v) => p({ code: v })} placeholder={t(cfg.codePh)} />
+        <TextField label={t(cfg.revLabel)} value={x.rev} onChange={(v) => p({ rev: v })} placeholder={t(cfg.revPh)} />
+        <TextField label={t(cfg.nameLabel)} value={x.name} onChange={(v) => p({ name: v })} className="sm:col-span-2" placeholder={t(cfg.namePh)} />
+        <TextField label={t(cfg.dateLabel)} type="date" value={x.date} onChange={(v) => p({ date: v })} />
+        <TextField label={t("Примечание")} value={x.note} onChange={(v) => p({ note: v })} placeholder={t(cfg.notePh)} />
       </div>
     </Modal>
   );

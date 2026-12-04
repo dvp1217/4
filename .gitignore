@@ -1,0 +1,22 @@
+# зависимости
+node_modules/
+
+# сборки
+native/web/dist/
+native/electron/app/
+native/electron/dist/
+native/electron/icon.png
+android/
+AvtorNadzor.html
+AvtorNadzor-Setup.exe
+AvtorNadzor.apk
+out/
+
+# служебные
+tsconfig.tsbuildinfo
+*.log
+.DS_Store
+.preview-*.png
+
+# локальные превью/временные
+scripts/__pycache__/

@@ -4,6 +4,7 @@ import { dropBlobPublic, getBlob, putBlob, removeRec, save, toast, uid, useDB } 
 import type { SiteObject, SketchRec } from "../types";
 import { BlobImg, Empty, Modal, Tip } from "./ui";
 import { fmtD, saveFile, today } from "../platform";
+import { t } from "../i18n";
 
 type Bg = { type: "blank" | "grid" | "photo"; blobId?: string };
 
@@ -16,17 +17,17 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
 
   return (
     <div className="space-y-4">
-      <Tip title="Эскизы и заметки технических решений">
-        Рисуйте пальцем или стилусом прямо на площадке: узел армирования, схему усиления, пометки на фото. Начните с «клетки» — так проще выдерживать пропорции. Инструменты: карандаш, линия, прямоугольник, овал, текст, ластик, отмена. Эскизы синхронизируются через Яндекс.Диск и видны на ПК.
+      <Tip title={t("Эскизы и заметки технических решений")}>
+        {t("Рисуйте пальцем или стилусом прямо на площадке: узел армирования, схему усиления, пометки на фото. Начните с «клетки» — так проще выдерживать пропорции. Инструменты: карандаш, линия, прямоугольник, овал, текст, ластик, отмена. Эскизы синхронизируются через Яндекс.Диск и видны на ПК.")}
       </Tip>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => setEditor({ bg: { type: "grid" } })}><Plus size={16} /> Новый эскиз (клетка)</button>
-        <button className="btn" onClick={() => setEditor({ bg: { type: "blank" } })}>Чистый лист</button>
-        <button className="btn" disabled={!photos.length} onClick={() => setPick(true)}><ImageIcon size={16} /> Рисовать на фото</button>
+        <button className="btn btn-primary" onClick={() => setEditor({ bg: { type: "grid" } })}><Plus size={16} /> {t("Новый эскиз (клетка)")}</button>
+        <button className="btn" onClick={() => setEditor({ bg: { type: "blank" } })}>{t("Чистый лист")}</button>
+        <button className="btn" disabled={!photos.length} onClick={() => setPick(true)}><ImageIcon size={16} /> {t("Рисовать на фото")}</button>
       </div>
 
       {list.length === 0 ? (
-        <Empty icon={<PenLine size={34} />} title="Эскизов пока нет" text="Создайте первый эскиз — например, узел сопряжения колонны и плиты." />
+        <Empty icon={<PenLine size={34} />} title={t("Эскизов пока нет")} text={t("Создайте первый эскиз — например, узел сопряжения колонны и плиты.")} />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {list.map((s) => (
@@ -39,7 +40,7 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
                   <div className="truncate text-xs font-medium text-sage-900">{s.title}</div>
                   <div className="truncate text-[11px] text-stone-500">{s.note || fmtD(new Date(s.updatedAt).toISOString())}</div>
                 </div>
-                <button className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={() => window.confirm("Удалить эскиз?") && removeRec("sketches", s.id)}><Trash2 size={15} /></button>
+                <button className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={() => window.confirm(t("Удалить эскиз?")) && removeRec("sketches", s.id)}><Trash2 size={15} /></button>
               </div>
             </div>
           ))}
@@ -47,7 +48,7 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
       )}
 
       {pick && (
-        <Modal title="Выберите фото для эскиза" onClose={() => setPick(false)} wide>
+        <Modal title={t("Выберите фото для эскиза")} onClose={() => setPick(false)} wide>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {photos.map((p) => (
               <button key={p.id} onClick={() => { setPick(false); setEditor({ bg: { type: "photo", blobId: p.blobId } }); }}>
@@ -74,7 +75,7 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
   const [tool, setTool] = useState<"pen" | "line" | "rect" | "ellipse" | "text" | "eraser">("pen");
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(4);
-  const [title, setTitle] = useState(sketch?.title || `Эскиз ${fmtD(today())}`);
+  const [title, setTitle] = useState(sketch?.title || t("Эскиз {d}", { d: fmtD(today()) }));
   const [note, setNote] = useState(sketch?.note || "");
   const [text, setText] = useState<{ x: number; y: number; v: string } | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -181,7 +182,7 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
     force((n) => n + 1);
   };
   const clear = () => {
-    if (!window.confirm("Очистить весь лист?")) return;
+    if (!window.confirm(t("Очистить весь лист?"))) return;
     const c = ctx();
     c.fillStyle = "#fff";
     c.fillRect(0, 0, W, H);
@@ -205,12 +206,12 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
     const blobId = uid();
     await putBlob(blobId, blob);
     if (sketch) await dropBlobPublic(sketch.blobId);
-    save("sketches", { id: sketch?.id || uid(), updatedAt: 0, objectId, title: title || "Эскиз", note, blobId });
-    toast("Эскиз сохранён");
+    save("sketches", { id: sketch?.id || uid(), updatedAt: 0, objectId, title: title || t("Эскиз"), note, blobId });
+    toast(t("Эскиз сохранён"));
     setDirty(false);
     onClose();
   };
-  const close = () => (!dirty || window.confirm("Закрыть без сохранения изменений?")) && onClose();
+  const close = () => (!dirty || window.confirm(t("Закрыть без сохранения изменений?"))) && onClose();
 
   const Tool = ({ k, icon, label }: { k: typeof tool; icon: React.ReactNode; label: string }) => (
     <button title={label} onClick={() => setTool(k)} className={"flex h-9 w-9 items-center justify-center rounded-lg border " + (tool === k ? "border-sage-600 bg-sage-600 text-white" : "border-sand-300 bg-white text-stone-600")}>
@@ -221,27 +222,27 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-sand-100">
       <div className="flex items-center gap-2 border-b border-sand-200 bg-white p-2">
-        <input className="input flex-1" value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} placeholder="Название эскиза" />
-        <button className="btn btn-primary" onClick={doSave}><Save size={16} /> <span className="hidden sm:inline">Сохранить</span></button>
+        <input className="input flex-1" value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} placeholder={t("Название эскиза")} />
+        <button className="btn btn-primary" onClick={doSave}><Save size={16} /> <span className="hidden sm:inline">{t("Сохранить")}</span></button>
         <button className="btn" onClick={close}><X size={16} /></button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-sand-200 bg-white px-2 py-1.5">
-        <Tool k="pen" icon={<Pencil size={17} />} label="Карандаш" />
-        <Tool k="line" icon={<Minus size={17} />} label="Линия" />
-        <Tool k="rect" icon={<Square size={17} />} label="Прямоугольник" />
-        <Tool k="ellipse" icon={<Circle size={17} />} label="Овал" />
-        <Tool k="text" icon={<Type size={17} />} label="Текст" />
-        <Tool k="eraser" icon={<Eraser size={17} />} label="Ластик" />
+        <Tool k="pen" icon={<Pencil size={17} />} label={t("Карандаш")} />
+        <Tool k="line" icon={<Minus size={17} />} label={t("Линия")} />
+        <Tool k="rect" icon={<Square size={17} />} label={t("Прямоугольник")} />
+        <Tool k="ellipse" icon={<Circle size={17} />} label={t("Овал")} />
+        <Tool k="text" icon={<Type size={17} />} label={t("Текст")} />
+        <Tool k="eraser" icon={<Eraser size={17} />} label={t("Ластик")} />
         <span className="mx-1 h-6 w-px bg-sand-300" />
         {COLORS.map((c) => (
           <button key={c} onClick={() => { setColor(c); if (tool === "eraser") setTool("pen"); }} style={{ background: c }} className={"h-7 w-7 rounded-full border-2 " + (color === c ? "border-sage-700 ring-2 ring-sage-300" : "border-white")} />
         ))}
-        <input type="range" min={1} max={16} value={size} onChange={(e) => setSize(+e.target.value)} className="mx-1 w-24 accent-[#4a6a5d]" title="Толщина" />
+        <input type="range" min={1} max={16} value={size} onChange={(e) => setSize(+e.target.value)} className="mx-1 w-24 accent-[var(--accent)]" title={t("Толщина")} />
         <span className="mx-1 h-6 w-px bg-sand-300" />
-        <button className="btn btn-sm" onClick={undo} disabled={hist.current.length < 2} title="Отменить"><Undo2 size={15} /></button>
-        <button className="btn btn-sm" onClick={redoFn} disabled={!redo.current.length} title="Вернуть"><Redo2 size={15} /></button>
-        <button className="btn btn-sm" onClick={clear} title="Очистить"><Trash2 size={15} /></button>
-        <button className="btn btn-sm" onClick={async () => saveFile(`${title || "eskiz"}.png`, await toBlob())} title="Скачать PNG"><Download size={15} /></button>
+        <button className="btn btn-sm" onClick={undo} disabled={hist.current.length < 2} title={t("Отменить")}><Undo2 size={15} /></button>
+        <button className="btn btn-sm" onClick={redoFn} disabled={!redo.current.length} title={t("Вернуть")}><Redo2 size={15} /></button>
+        <button className="btn btn-sm" onClick={clear} title={t("Очистить")}><Trash2 size={15} /></button>
+        <button className="btn btn-sm" onClick={async () => saveFile(`${title || "eskiz"}.png`, await toBlob())} title={t("Скачать PNG")}><Download size={15} /></button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         <canvas
@@ -258,13 +259,13 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
       </div>
       {text && (
         <div className="flex items-center gap-2 border-t border-sand-200 bg-white p-2">
-          <input autoFocus className="input flex-1" placeholder="Текст пометки, например: Ø14 А500С, шаг 200" value={text.v} onChange={(e) => setText({ ...text, v: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addText()} />
-          <button className="btn btn-primary" onClick={addText}>Добавить</button>
-          <button className="btn" onClick={() => setText(null)}>Отмена</button>
+          <input autoFocus className="input flex-1" placeholder={t("Текст пометки, например: Ø14 А500С, шаг 200")} value={text.v} onChange={(e) => setText({ ...text, v: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addText()} />
+          <button className="btn btn-primary" onClick={addText}>{t("Добавить")}</button>
+          <button className="btn" onClick={() => setText(null)}>{t("Отмена")}</button>
         </div>
       )}
       <div className="border-t border-sand-200 bg-white p-2">
-        <input className="input" placeholder="Заметка к эскизу: техническое решение, кто согласовал, на какой лист РД ссылается" value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} />
+        <input className="input" placeholder={t("Заметка к эскизу: техническое решение, кто согласовал, на какой лист РД ссылается")} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} />
       </div>
     </div>
   );

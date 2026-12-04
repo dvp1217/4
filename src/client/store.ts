@@ -38,6 +38,7 @@ export async function hasBlob(id: string) {
   return (await req<number>("blobs", "readonly", (s) => s.count(id))) > 0;
 }
 export const delBlob = (id: string) => req("blobs", "readwrite", (s) => s.delete(id));
+export const allBlobIds = () => req<string[]>("blobs", "readonly", (s) => s.getAllKeys() as IDBRequest<string[]>);
 
 export function useBlobUrl(id?: string) {
   const [url, setUrl] = useState<string | null>(null);
@@ -89,6 +90,11 @@ export async function initStore() {
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && timer && persistNow());
 }
 export const getDB = () => state;
+/** Подписка на изменения данных (для отложенной автосинхронизации) */
+export function subscribeDB(f: () => void) {
+  subs.add(f);
+  return () => subs.delete(f);
+}
 export function useDB() {
   return useSyncExternalStore(
     (f) => {
@@ -181,10 +187,19 @@ const defaults: Settings = {
   auto: true,
   pullDocs: true,
   tips: true,
-  ghRepo: "dvp1217/3",
+  ghRepo: "dvp1217/Avtornadzor",
   exeUrl: "",
   apkUrl: "",
   lastSync: 0,
+  lang: "ru",
+  theme: "light",
+  accent: "sage",
+  fontScale: 1,
+  autoLockMin: 5,
+  syncEveryMin: 5,
+  syncOnEdit: true,
+  yaLogin: "",
+  yaName: "",
 };
 let settings: Settings = (() => {
   try {

@@ -1,9 +1,9 @@
 {
-  "name": "avtor-nadzor",
+  "name": "avtornadzor",
   "productName": "Авторский надзор",
-  "version": "2.0.0",
-  "description": "Авторский надзор: журнал по СП 246.1325800.2026, фото, ПД/РД, сметы, письма, договор АН",
-  "author": "Avtor Nadzor",
+  "version": "1.0.0",
+  "description": "Авторский надзор: журнал по СП 246.1325800.2026, фото, ПД/РД, сметы, письма, договор АН, Яндекс.Диск, вход по PIN",
+  "author": "dvp1217",
   "main": "main.js",
   "devDependencies": {
     "electron": "45.6.0",
@@ -12,7 +12,7 @@
   "build": {
     "appId": "ru.avtornadzor.desktop",
     "productName": "Авторский надзор",
-    "files": ["main.js", "icon.png", "app/**/*"],
+    "files": ["main.js", "preload.js", "icon.png", "app/**/*"],
     "directories": { "output": "dist" },
     "win": { "target": ["nsis"], "icon": "icon.png" },
     "nsis": {

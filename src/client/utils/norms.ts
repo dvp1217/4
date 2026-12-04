@@ -1,6 +1,7 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { isNative } from "../platform";
 import { uid } from "../store";
+import { t } from "../i18n";
 import { createLocalList, type ListRec } from "./localList";
 
 /**
@@ -30,7 +31,7 @@ export const normWeight = (n: NormDoc) => (n.text ? 1 : 0);
 export const normStrip: Partial<NormDoc> = { text: "", path: undefined };
 
 export const NORM_EXT = /\.(txt|md|markdown)$/i;
-export const titleFromFile = (name: string) => name.replace(NORM_EXT, "").replace(/[_]+/g, " ").trim() || "Без названия";
+export const titleFromFile = (name: string) => name.replace(NORM_EXT, "").replace(/[_]+/g, " ").trim() || t("Без названия");
 
 /* ---------- Чтение файлов ---------- */
 
@@ -48,7 +49,7 @@ export function decodeText(bytes: Uint8Array): string {
 /** Добавить (или обновить, если документ с таким названием уже есть) норматив из текста */
 export function addNorm(title: string, text: string): { doc: NormDoc; updated: boolean } | null {
   const clean = text.trim();
-  if (!clean) throw new Error("Файл пустой");
+  if (!clean) throw new Error(t("Файл пустой"));
   const same = normsList.get().find((n) => n.title.toLowerCase() === title.toLowerCase());
   const doc: NormDoc = {
     id: same?.id || uid(),
@@ -64,7 +65,7 @@ export function addNorm(title: string, text: string): { doc: NormDoc; updated: b
 
 /** ПК (и браузер): файл из <input type="file"> */
 export async function importNormFile(file: File) {
-  if (!NORM_EXT.test(file.name)) throw new Error(`«${file.name}»: поддерживаются только файлы .txt и .md`);
+  if (!NORM_EXT.test(file.name)) throw new Error(t("«{name}»: поддерживаются только файлы .txt и .md", { name: file.name }));
   const text = decodeText(new Uint8Array(await file.arrayBuffer()));
   return addNorm(titleFromFile(file.name), text);
 }
@@ -95,7 +96,7 @@ export async function listNativeNormFiles(): Promise<string[]> {
 
 export async function importNativeNormFile(name: string) {
   const r = await Filesystem.readFile({ path: `${NATIVE_NORMS_DIR}/${name}`, directory: Directory.Documents });
-  if (typeof r.data !== "string") throw new Error("Не удалось прочитать файл");
+  if (typeof r.data !== "string") throw new Error(t("Не удалось прочитать файл"));
   return addNorm(titleFromFile(name), decodeText(b64ToBytes(r.data)));
 }
 

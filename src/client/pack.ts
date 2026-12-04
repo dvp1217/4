@@ -6,6 +6,7 @@ import { journalDocBlob } from "./docExport";
 import { safeName, today } from "./platform";
 import { fetchBlobAny } from "./yandex";
 import { addModulesToZip, applyModules, hasModules, readModules, type ImportMode } from "./utils/modulesPack";
+import { t } from "./i18n";
 
 export interface PackOpts {
   photos: boolean;
@@ -68,7 +69,7 @@ export async function exportPackage(objectId: string, opts: PackOpts, onProgress
   if (opts.modules) addModulesToZip(zip);
   if (opts.journal) zip.file("Журнал_авторского_надзора.doc", journalDocBlob(obj, db.journal));
   zip.file("README.txt", "Пакет объекта из приложения «Авторский надзор».\nИмпорт: вкладка «Обмен» → «Импорт пакета».\nobject.json — данные, папки photos/PD/RD/estimates/letters/techsolutions/objphotos/contract/sketches — файлы; norms.json — нормативы (если выбраны).");
-  onProgress?.("Упаковка…");
+  onProgress?.(t("Упаковка…"));
   return zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 3 } });
 }
 
@@ -103,11 +104,11 @@ export async function importPackage(file: Blob, mode: ImportMode = "merge"): Pro
   const zip = await JSZip.loadAsync(file);
   const mods = await readModules(zip);
   const f = zip.file("object.json");
-  if (!f && !hasModules(mods)) throw new Error("Это не пакет приложения «Авторский надзор» (нет object.json или norms.json)");
+  if (!f && !hasModules(mods)) throw new Error(t("Это не пакет приложения «Авторский надзор» (нет object.json или norms.json)"));
   const res: ImportResult = { files: 0, journal: 0, norms: 0, hadObject: !!f };
   if (f) {
     const data = JSON.parse(await f.async("string"));
-    if (data.format !== "avtor-nadzor-pack") throw new Error("Неизвестный формат пакета");
+    if (data.format !== "avtor-nadzor-pack") throw new Error(t("Неизвестный формат пакета"));
     const incoming: DB = {
       objects: [data.object],
       photos: data.photos || [],
@@ -155,7 +156,7 @@ export async function exportDocsZip(objectId: string, kinds: DocKind[], onProgre
   }
   zip.file(MANIFEST, JSON.stringify({ format: MANIFEST_FORMAT, version: 1, exportedAt: new Date().toISOString(), items }, null, 1));
   zip.file("README.txt", "Файлы раздела объекта из приложения «Авторский надзор».\nИмпорт: тот же раздел → «Импорт ZIP».\nfiles.json хранит реквизиты (шифр, раздел, дата); без него файлы тоже можно импортировать.");
-  onProgress?.("Упаковка…");
+  onProgress?.(t("Упаковка…"));
   return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
 
@@ -166,7 +167,7 @@ export async function importDocsZip(objectId: string, kind: DocKind, file: Blob)
   const mf = zip.file(MANIFEST);
   if (mf) {
     const data = JSON.parse(await mf.async("string"));
-    if (data.format !== MANIFEST_FORMAT) throw new Error("Неизвестный формат архива");
+    if (data.format !== MANIFEST_FORMAT) throw new Error(t("Неизвестный формат архива"));
     const known = new Set(getDB().docs.filter((d) => d.objectId === objectId && !d.deleted).map((d) => d.blobId));
     for (const it of data.items as { path: string; rec: DocRec }[]) {
       const zf = zip.file(it.path);

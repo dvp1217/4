@@ -1,23 +1,23 @@
 {
   "name": "Авторский надзор",
-  "short_name": "АН",
+  "short_name": "Авторнадзор",
   "description": "Журнал авторского надзора по СП 246.1325800.2026, фото, ПД/РД, эскизы, синхронизация через Яндекс.Диск",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": ".",
+  "scope": ".",
   "display": "standalone",
   "background_color": "#f6f5f1",
   "theme_color": "#4a6a5d",
   "lang": "ru",
   "icons": [
     {
-      "src": "/icon-512.png",
-      "sizes": "1254x1254",
+      "src": "icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
-      "sizes": "1254x1254",
+      "src": "icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }

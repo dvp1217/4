@@ -11,6 +11,8 @@ const root = path.resolve(here, "../..");
 // Общий интерфейс лежит в ../../src/client; зависимости (react, lucide-react, jszip, @capacitor/*) — из корневого node_modules.
 export default defineConfig({
   base: "./",
+  // общая папка public (иконки, манифест, языковые пакеты lang/*.json) — попадает и в APK
+  publicDir: path.resolve(root, "public"),
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
     alias: { "@": path.resolve(root, "src") },

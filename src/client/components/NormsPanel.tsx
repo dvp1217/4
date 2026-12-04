@@ -16,12 +16,13 @@ import {
 } from "../utils/norms";
 import { Empty, Modal, Section, Tip } from "./ui";
 import ModuleExchange from "./ModuleExchange";
+import { t } from "../i18n";
 
 const fmtDate = (iso: string) => {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "" : d.toLocaleDateString("ru-RU") + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 };
-const kchars = (n: number) => (n >= 1000 ? Math.round(n / 1000) + " тыс. симв." : n + " симв.");
+const kchars = (n: number) => (n >= 1000 ? t("{n} тыс. симв.", { n: Math.round(n / 1000) }) : t("{n} симв.", { n }));
 
 /** Учебный пример — НЕ настоящий норматив */
 const DEMO_TITLE = "ДЕМО — учебный текст (не норматив)";
@@ -50,7 +51,7 @@ export default function NormsPanel() {
     return [...m.entries()];
   }, [hits]);
 
-  const report = (r: ReturnType<typeof addNorm> | undefined) => r && toast(r.updated ? `Обновлён: «${r.doc.title}»` : `Добавлен: «${r.doc.title}»`);
+  const report = (r: ReturnType<typeof addNorm> | undefined) => r && toast(r.updated ? t("Обновлён: «{x}»", { x: r.doc.title }) : t("Добавлен: «{x}»", { x: r.doc.title }));
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -71,7 +72,7 @@ export default function NormsPanel() {
     try {
       setNative(await listNativeNormFiles());
     } catch (e: any) {
-      toast("Нет доступа к папке: " + (e?.message || e) + ". Используйте «Выбрать файл».");
+      toast(t("Нет доступа к папке: {msg}. Используйте «Выбрать файл».", { msg: e?.message || e }));
     } finally {
       setBusy(false);
     }
@@ -80,44 +81,44 @@ export default function NormsPanel() {
     try {
       report(await importNativeNormFile(name));
     } catch (e: any) {
-      toast(`«${name}»: ` + (e?.message || e));
+      toast(t("«{name}»: {msg}", { name, msg: e?.message || e }));
     }
   };
 
-  const del = (id: string, title: string) => window.confirm(`Удалить документ «${title}» из базы? Удаление синхронизируется с Яндекс.Диском.`) && removeNorm(id);
+  const del = (id: string, title: string) => window.confirm(t("Удалить документ «{x}» из базы? Удаление синхронизируется с Яндекс.Диском.", { x: title })) && removeNorm(id);
   const loadClick = () => (isNative() ? openNative() : fileRef.current?.click());
   const viewDoc = view ? norms.find((n) => n.id === view.id) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Tip title="Нормативка — ваша офлайн-база нормативов">
-        Загрузите тексты СП, ГОСТ и других документов в формате .txt или .md — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов вокруг найденного. Эти же тексты можно передать в модуль «Техрешение». База синхронизируется через Яндекс.Диск вместе с остальными данными.
+      <Tip title={t("Нормативка — ваша офлайн-база нормативов")}>
+        {t("Загрузите тексты СП, ГОСТ и других документов в формате .txt или .md — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов вокруг найденного. Эти же тексты можно передать в модуль «Техрешение». База синхронизируется через Яндекс.Диск вместе с остальными данными.")}
       </Tip>
 
       <div className="card flex flex-wrap items-center gap-3 p-4">
         <input ref={fileRef} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
         <button className="btn btn-primary btn-lg" disabled={busy} onClick={loadClick}>
-          <Upload size={20} /> Загрузить норматив
+          <Upload size={20} /> {t("Загрузить норматив")}
         </button>
         {isNative() && (
           <button className="btn btn-lg" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <FileText size={20} /> Выбрать файл
+            <FileText size={20} /> {t("Выбрать файл")}
           </button>
         )}
         <div className="text-xs text-stone-500">
-          {isNative() ? `Android: файлы из папки Documents/${NATIVE_NORMS_DIR} или любой файл через системный выбор.` : "Файлы .txt и .md (UTF-8 или Windows-1251)."}
+          {isNative() ? t("Android: файлы из папки Documents/{p} или любой файл через системный выбор.", { p: NATIVE_NORMS_DIR }) : t("Файлы .txt и .md (UTF-8 или Windows-1251).")}
         </div>
       </div>
 
       <div className="relative">
         <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
-        <input className="input input-lg !pl-12" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по всем нормативам: слово или фраза…" />
+        <input className="input input-lg !pl-12" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Поиск по всем нормативам: слово или фраза…")} />
       </div>
 
       {q.trim().length >= 2 && (
-        <Section title={`Найдено: ${hits.length}${hits.length >= 300 ? "+" : ""}`} hint="Поиск не учитывает регистр и «ё/е». Если фраза целиком не найдена, ищутся отдельные слова.">
+        <Section title={t("Найдено: {n}", { n: hits.length + (hits.length >= 300 ? "+" : "") })} hint={t("Поиск не учитывает регистр и «ё/е». Если фраза целиком не найдена, ищутся отдельные слова.")}>
           {hits.length === 0 ? (
-            <p className="text-sm text-stone-500">Совпадений нет. Попробуйте другое слово или загрузите нужный документ.</p>
+            <p className="text-sm text-stone-500">{t("Совпадений нет. Попробуйте другое слово или загрузите нужный документ.")}</p>
           ) : (
             <div className="space-y-4">
               {grouped.map(([id, hs]) => (
@@ -141,10 +142,10 @@ export default function NormsPanel() {
         </Section>
       )}
 
-      <Section title={`Документы (${norms.length})`}>
+      <Section title={t("Документы ({n})", { n: norms.length })}>
         {norms.length === 0 ? (
-          <Empty icon={<BookOpen size={36} />} title="База пуста" text="Загрузите первый норматив или добавьте учебный пример, чтобы попробовать поиск.">
-            <button className="btn btn-soft" onClick={() => report(addNorm(DEMO_TITLE, DEMO_TEXT) || undefined)}>Добавить учебный пример</button>
+          <Empty icon={<BookOpen size={36} />} title={t("База пуста")} text={t("Загрузите первый норматив или добавьте учебный пример, чтобы попробовать поиск.")}>
+            <button className="btn btn-soft" onClick={() => report(addNorm(DEMO_TITLE, DEMO_TEXT) || undefined)}>{t("Добавить учебный пример")}</button>
           </Empty>
         ) : (
           <ul className="divide-y divide-sand-200">
@@ -159,7 +160,7 @@ export default function NormsPanel() {
                       {fmtDate(n.date)} · {kchars(n.text.length)}
                     </div>
                   </button>
-                  <button className="btn btn-danger btn-lg !px-3" title="Удалить" onClick={() => del(n.id, n.title)}>
+                  <button className="btn btn-danger btn-lg !px-3" title={t("Удалить")} onClick={() => del(n.id, n.title)}>
                     <Trash2 size={18} />
                   </button>
                 </li>
@@ -173,7 +174,7 @@ export default function NormsPanel() {
       {native && (
         <Modal title={`Documents/${NATIVE_NORMS_DIR}`} onClose={() => setNative(null)}>
           {native.length === 0 ? (
-            <p className="text-sm text-stone-600">Папка пока пуста. Скопируйте в неё файлы .txt или .md (через «Файлы» на телефоне или с ПК по кабелю) и откройте окно снова. Либо нажмите «Выбрать файл».</p>
+            <p className="text-sm text-stone-600">{t("Папка пока пуста. Скопируйте в неё файлы .txt или .md (через «Файлы» на телефоне или с ПК по кабелю) и откройте окно снова. Либо нажмите «Выбрать файл».")}</p>
           ) : (
             <div className="space-y-2">
               {native.map((name) => (

@@ -1,8 +1,9 @@
 // Простой офлайн-кэш оболочки приложения (данные хранятся в IndexedDB)
-const CACHE = "an-shell-v1";
+const CACHE = "an-shell-v2";
+const SHELL = ["./", "./manifest.webmanifest", "./icon-512.png"];
 self.addEventListener("install", (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-512.png"]).catch(() => {})));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -19,6 +20,6 @@ self.addEventListener("fetch", (e) => {
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         return res;
       })
-      .catch(() => caches.match(req).then((r) => r || caches.match("/")))
+      .catch(() => caches.match(req).then((r) => r || caches.match("./")))
   );
 });
