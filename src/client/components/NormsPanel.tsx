@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, FileText, FolderOpen, Search, Trash2, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { BookOpen, Download, FileText, FolderOpen, Search, Trash2, Upload } from "lucide-react";
 import { toast } from "../store";
-import { isNative } from "../platform";
+import { fmtSize, isNative } from "../platform";
 import {
   NATIVE_NORMS_DIR,
   addNorm,
-  excerpt,
+  downloadNormFile,
   importNativeNormFile,
   importNormFile,
   listNativeNormFiles,
   removeNorm,
   searchInNorms,
   useNorms,
+  type NormDoc,
   type NormHit,
 } from "../utils/norms";
 import { Empty, Modal, Section, Tip } from "./ui";
@@ -41,7 +42,6 @@ export default function NormsPanel() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [native, setNative] = useState<string[] | null>(null);
-  const [view, setView] = useState<{ id: string; title: string; index: number; length: number } | null>(null);
 
   const hits = useMemo(() => searchInNorms(q), [q, norms]);
   const grouped = useMemo(() => {
@@ -84,14 +84,21 @@ export default function NormsPanel() {
     }
   };
 
+  const openExternal = async (doc: NormDoc) => {
+    try {
+      await downloadNormFile(doc);
+    } catch (e: any) {
+      toast("Не удалось открыть файл: " + (e?.message || e));
+    }
+  };
+
   const del = (id: string, title: string) => window.confirm(`Удалить документ «${title}» из базы? Удаление синхронизируется с Яндекс.Диском.`) && removeNorm(id);
   const loadClick = () => (isNative() ? openNative() : fileRef.current?.click());
-  const viewDoc = view ? norms.find((n) => n.id === view.id) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Tip title="Нормативка — ваша офлайн-база нормативов">
-        Загрузите тексты СП, ГОСТ и других документов в формате .txt, .md, .pdf, .docx или .xlsx — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов вокруг найденного. База синхронизируется через Яндекс.Диск вместе с остальными данными.
+        Загрузите файлы СП, ГОСТ и других документов в формате .txt, .md, .pdf, .docx или .xlsx — они хранятся на устройстве и работают без интернета. Ищите по слову или фразе: приложение покажет фрагмент ±100 символов. При нажатии на документ или кнопку ⬇ файл скачивается и открывается во внешнем приложении на устройстве (PDF-ридер, Word, Excel и т. п.). База синхронизируется через Яндекс.Диск вместе с остальными данными.
       </Tip>
 
       <div className="card flex flex-wrap items-center gap-3 p-4">
@@ -133,13 +140,21 @@ export default function NormsPanel() {
                     <BookOpen size={15} /> {hs[0].title} <span className="chip bg-sage-100 text-sage-700">{hs.length}</span>
                   </div>
                   <div className="space-y-1.5">
-                    {hs.map((h, i) => (
-                      <button key={i} className="block w-full rounded-lg border border-sand-200 bg-sand-50 p-2.5 text-left text-sm leading-relaxed hover:bg-sage-50" onClick={() => setView({ id: h.normId, title: h.title, index: h.index, length: h.length })}>
-                        <span className="text-stone-500">…{h.before}</span>
-                        <mark className="rounded bg-amber-200 px-0.5 text-stone-900">{h.match}</mark>
-                        <span className="text-stone-500">{h.after}…</span>
-                      </button>
-                    ))}
+                    {hs.map((h, i) => {
+                      const doc = norms.find((n) => n.id === h.normId);
+                      return (
+                        <button
+                          key={i}
+                          className="block w-full rounded-lg border border-sand-200 bg-sand-50 p-2.5 text-left text-sm leading-relaxed hover:bg-sage-50"
+                          title="Скачать и открыть файл в приложении устройства"
+                          onClick={() => doc && openExternal(doc)}
+                        >
+                          <span className="text-stone-500">…{h.before}</span>
+                          <mark className="rounded bg-amber-200 px-0.5 text-stone-900">{h.match}</mark>
+                          <span className="text-stone-500">{h.after}…</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -160,11 +175,20 @@ export default function NormsPanel() {
               .map((n) => (
                 <li key={n.id} className="flex items-center gap-3 py-3">
                   <FileText className="shrink-0 text-sage-500" size={22} />
-                  <button className="min-w-0 flex-1 text-left" onClick={() => setView({ id: n.id, title: n.title, index: 0, length: 0 })}>
+                  <button
+                    className="min-w-0 flex-1 text-left"
+                    title="Скачать и открыть файл в приложении устройства"
+                    onClick={() => openExternal(n)}
+                  >
                     <div className="truncate font-medium text-sage-900">{n.title}</div>
                     <div className="text-xs text-stone-500">
-                      {fmtDate(n.date)} · {kchars(n.text.length)}
+                      {fmtDate(n.date)}
+                      {n.fileName ? ` · ${n.fileName}` : ""}
+                      {n.fileSize ? ` · ${fmtSize(n.fileSize)}` : ""} · {kchars(n.text.length)}
                     </div>
+                  </button>
+                  <button className="btn btn-lg !px-3" title="Скачать / открыть в приложении" onClick={() => openExternal(n)}>
+                    <Download size={18} />
                   </button>
                   <button className="btn btn-danger btn-lg !px-3" title="Удалить" onClick={() => del(n.id, n.title)}>
                     <Trash2 size={18} />
@@ -193,25 +217,6 @@ export default function NormsPanel() {
           )}
         </Modal>
       )}
-
-      {view && viewDoc && <Viewer doc={viewDoc} view={view} onClose={() => setView(null)} />}
     </div>
-  );
-}
-
-function Viewer({ doc, view, onClose }: { doc: { text: string; title: string }; view: { index: number; length: number }; onClose: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  const ex = view.length ? excerpt(doc.text, view.index, view.length) : { before: "", match: "", after: doc.text.slice(0, 12000) + (doc.text.length > 12000 ? "\n…" : "") };
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "center" });
-  }, []);
-  return (
-    <Modal title={doc.title} onClose={onClose} wide>
-      <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-stone-700">
-        {ex.before}
-        <mark ref={ref} className="rounded bg-amber-200 px-0.5 text-stone-900">{ex.match}</mark>
-        {ex.after}
-      </pre>
-    </Modal>
   );
 }

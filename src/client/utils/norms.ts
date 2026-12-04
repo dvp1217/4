@@ -1,12 +1,12 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import JSZip from "jszip";
-import { isNative } from "../platform";
-import { uid } from "../store";
+import { isNative, saveFile } from "../platform";
+import { delBlob, getBlob, putBlob, uid } from "../store";
 import { createLocalList, type ListRec } from "./localList";
 
 /**
  * Модуль «Нормативка» — офлайн-база нормативных документов.
- * Хранение: localStorage, ключ norms_list.
+ * Хранение: localStorage, ключ norms_list; исходные файлы — в IndexedDB (blobs).
  */
 export interface NormDoc extends ListRec {
   /** Название документа */
@@ -19,6 +19,14 @@ export interface NormDoc extends ListRec {
   path?: string;
   /** Размер текста (символов) — для списка и метаданных на Диске */
   size?: number;
+  /** Имя исходного файла (например, СП_246.pdf) */
+  fileName?: string;
+  /** MIME-тип исходного файла */
+  mime?: string;
+  /** Размер исходного файла в байтах */
+  fileSize?: number;
+  /** Ключ исходного файла в IndexedDB (blobs) */
+  blobId?: string;
 }
 
 export const NORMS_KEY = "norms_list";
@@ -216,17 +224,35 @@ export async function extractNormText(name: string, bytes: Uint8Array): Promise<
   return decodeText(bytes);
 }
 
+function mimeFromName(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".pdf")) return "application/pdf";
+  if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "text/markdown;charset=utf-8";
+  return "text/plain;charset=utf-8";
+}
+
 /** Добавить (или обновить, если документ с таким названием уже есть) норматив из текста */
-export function addNorm(title: string, text: string): { doc: NormDoc; updated: boolean } | null {
+export function addNorm(
+  title: string,
+  text: string,
+  meta?: { fileName?: string; mime?: string; fileSize?: number; blobId?: string }
+): { doc: NormDoc; updated: boolean } | null {
   const clean = text.trim();
   if (!clean) throw new Error("Файл пустой");
   const same = normsList.get().find((n) => n.title.toLowerCase() === title.toLowerCase());
+  const id = same?.id || uid();
   const doc: NormDoc = {
-    id: same?.id || uid(),
+    id,
     title,
     date: new Date().toISOString(),
     text: clean,
     size: clean.length,
+    fileName: meta?.fileName ?? same?.fileName,
+    mime: meta?.mime ?? same?.mime,
+    fileSize: meta?.fileSize ?? same?.fileSize,
+    blobId: meta?.blobId ?? same?.blobId,
     updatedAt: Date.now(),
   };
   if (!normsList.upsert(doc)) return null;
@@ -236,8 +262,14 @@ export function addNorm(title: string, text: string): { doc: NormDoc; updated: b
 /** ПК (и браузер): файл из <input type="file"> */
 export async function importNormFile(file: File) {
   if (!NORM_EXT.test(file.name)) throw new Error(`«${file.name}»: поддерживаются файлы .txt, .md, .pdf, .docx, .xlsx`);
-  const text = await extractNormText(file.name, new Uint8Array(await file.arrayBuffer()));
-  return addNorm(titleFromFile(file.name), text);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const text = await extractNormText(file.name, bytes);
+  const title = titleFromFile(file.name);
+  const same = normsList.get().find((n) => n.title.toLowerCase() === title.toLowerCase());
+  const blobId = same?.blobId || `norm_${same?.id || uid()}`;
+  const mime = file.type || mimeFromName(file.name);
+  await putBlob(blobId, new Blob([bytes], { type: mime }));
+  return addNorm(title, text, { fileName: file.name, mime, fileSize: bytes.byteLength, blobId });
 }
 
 /* ---------- Android: @capacitor/filesystem ---------- */
@@ -267,12 +299,36 @@ export async function listNativeNormFiles(): Promise<string[]> {
 export async function importNativeNormFile(name: string) {
   const r = await Filesystem.readFile({ path: `${NATIVE_NORMS_DIR}/${name}`, directory: Directory.Documents });
   if (typeof r.data !== "string") throw new Error("Не удалось прочитать файл");
-  const text = await extractNormText(name, b64ToBytes(r.data));
-  return addNorm(titleFromFile(name), text);
+  const bytes = b64ToBytes(r.data);
+  const text = await extractNormText(name, bytes);
+  const title = titleFromFile(name);
+  const same = normsList.get().find((n) => n.title.toLowerCase() === title.toLowerCase());
+  const blobId = same?.blobId || `norm_${same?.id || uid()}`;
+  const mime = mimeFromName(name);
+  await putBlob(blobId, new Blob([bytes.buffer as ArrayBuffer], { type: mime }));
+  return addNorm(title, text, { fileName: name, mime, fileSize: bytes.byteLength, blobId });
+}
+
+/** Скачать / открыть исходный файл норматива во внешнем приложении устройства */
+export async function downloadNormFile(doc: NormDoc) {
+  if (doc.blobId) {
+    const blob = await getBlob(doc.blobId);
+    if (blob) {
+      await saveFile(doc.fileName || `${doc.title}.bin`, blob);
+      return;
+    }
+  }
+  const fallbackName = doc.fileName && /\.(txt|md|markdown)$/i.test(doc.fileName) ? doc.fileName : `${doc.title}.txt`;
+  const blob = new Blob([doc.text], { type: "text/plain;charset=utf-8" });
+  await saveFile(fallbackName, blob);
 }
 
 /* ---------- Удаление ---------- */
-export const removeNorm = (id: string) => normsList.remove(id, normStrip);
+export const removeNorm = (id: string) => {
+  const existing = normsList.get().find((n) => n.id === id);
+  if (existing?.blobId) delBlob(existing.blobId).catch(() => {});
+  return normsList.remove(id, normStrip);
+};
 
 /* ---------- Полнотекстовый поиск ---------- */
 export interface NormHit {

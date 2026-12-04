@@ -65,7 +65,7 @@ export const DOC_KINDS: Record<DocKind, DocKindCfg> = {
     codeLabel: "№ решения", codePh: "ТР-12", nameLabel: "Суть решения", namePh: "Замена опорного узла Н-3 на отм. +8.400",
     revLabel: "Редакция / изменение", revPh: "Ред. 1", dateLabel: "Дата решения", notePh: "Согласовано с ГИПом", accept: "",
     tipTitle: "Файлы технических решений по объекту",
-    tip: "Здесь хранятся готовые документы с техническими решениями (PDF, DOCX, DWG, сканы), принятые по объекту. " + SYNC_NOTE,
+    tip: "Здесь хранятся готовые документы с техническими решениями (PDF, DOCX, XLSX, DWG, сканы), принятые по объекту. " + SYNC_NOTE,
   },
   PHOTO: {
     kind: "PHOTO", label: "Фотографии объекта", emptyIn: "«Фотографии объекта»",
