@@ -198,6 +198,7 @@ const defaults: Settings = {
   autoLockMin: 5,
   syncEveryMin: 5,
   syncOnEdit: true,
+  autoCheckUpdates: true,
   yaLogin: "",
   yaName: "",
 };

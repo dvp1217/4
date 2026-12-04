@@ -3,4 +3,5 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("anDesktop", {
   yaAuth: (clientId) => ipcRenderer.invoke("ya-auth", clientId),
+  installUpdate: (url) => ipcRenderer.invoke("install-update", url),
 });

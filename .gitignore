@@ -20,3 +20,5 @@ tsconfig.tsbuildinfo
 
 # локальные превью/временные
 scripts/__pycache__/
+audio/
+video/

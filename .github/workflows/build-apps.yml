@@ -99,9 +99,11 @@ jobs:
             - **AvtorNadzor-Setup.exe** — Windows 10/11;
             - **AvtorNadzor.apk** — Android 8+ (разрешите установку из неизвестных источников);
             - **AvtorNadzor.html** — автономная веб-версия (открывается в браузере, работает офлайн);
-            - **SPRAVKA.pdf / SPRAVKA.html / SPRAVKA.md** — подробная справка по всему функционалу.
+            - **SPRAVKA.pdf / SPRAVKA.html / SPRAVKA.md** — подробная справка по всему функционалу;
+            - **Videoinstrukciya_RU.mp4 / .srt** — русская видеоинструкция с субтитрами.
 
             Вход: авторизация в Яндексе → выбор папки на Яндекс.Диске → 4-значный PIN-код.
+            Автообновление: при новом релизе приложение спросит разрешение и обновится без потери данных.
             Подробная инструкция по получению client_id — в справке, раздел 2.
           files: |
             out/AvtorNadzor-Setup.exe
@@ -110,3 +112,4 @@ jobs:
             docs/SPRAVKA.pdf
             docs/SPRAVKA.html
             docs/SPRAVKA.md
+            docs/Videoinstrukciya_RU.srt

@@ -13,6 +13,8 @@ import HelpPage from "./components/HelpPage";
 import NormsPanel from "./components/NormsPanel";
 import SettingsPage from "./components/SettingsPage";
 import AuthScreen, { PinGate } from "./components/AuthScreen";
+import UpdateModal from "./components/UpdateModal";
+import { checkForUpdate, onUpdateAvailable, type UpdateInfo } from "./update";
 import { Toaster } from "./components/ui";
 
 type View = "objects" | "norms" | "sync" | "apps" | "settings" | "help";
@@ -31,6 +33,7 @@ export default function App() {
   const [view, setView] = useState<View>("objects");
   const [obj, setObj] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const syncingRef = useRef(false);
   const lockedRef = useRef(true);
   lockedRef.current = locked;
@@ -76,6 +79,16 @@ export default function App() {
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, [s.autoLockMin]);
+
+  /* Автообновление: спрашиваем пользователя, данные не трогаем */
+  useEffect(() => onUpdateAvailable(setUpdateInfo), []);
+  useEffect(() => {
+    if (!ready || locked || !s.autoCheckUpdates) return;
+    const run = () => { checkForUpdate().catch(() => {}); };
+    const t0 = setTimeout(run, 4000);
+    const t1 = setInterval(run, 6 * 60 * 60 * 1000);
+    return () => { clearTimeout(t0); clearInterval(t1); };
+  }, [ready, locked, s.autoCheckUpdates]);
 
   const doSync = useCallback(async (silent = false) => {
     const st = getSettings();
@@ -196,6 +209,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {updateInfo && <UpdateModal info={updateInfo} onClose={() => setUpdateInfo(null)} />}
       <Toaster />
     </div>
   );

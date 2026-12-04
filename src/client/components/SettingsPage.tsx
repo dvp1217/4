@@ -7,6 +7,7 @@ import { backupAll, clearCachedBlobs, restoreBackup, storageInfo, wipeLocalData 
 import { fmtSize, safeName, saveFile, today } from "../platform";
 import { Field, Modal, Section, TextField } from "./ui";
 import { APP_VERSION } from "../version";
+import { checkForUpdate, currentRepo, type UpdateInfo } from "../update";
 
 const ACCENTS: { k: string; l: string; c: string }[] = [
   { k: "sage", l: "Полынь", c: "#4a6a5d" },
@@ -26,7 +27,7 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
   const [busy, setBusy] = useState("");
   const [dl, setDl] = useState("");
   const [storage, setStorage] = useState<{ usage: number; quota: number; blobs: number } | null>(null);
-  const [upd, setUpd] = useState<{ tag: string; url: string } | null | "none" | "err">(null);
+  const [upd, setUpd] = useState<UpdateInfo | null | "none" | "err">(null);
   const langFileRef = useRef<HTMLInputElement>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
 
@@ -48,12 +49,8 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
   const checkUpdate = async () => {
     setUpd(null);
     try {
-      const repo = (s.ghRepo || "dvp1217/Avtornadzor").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
-      const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const j = await r.json();
-      const tag = String(j.tag_name || "").replace(/^v/, "");
-      setUpd(tag && tag !== APP_VERSION ? { tag, url: j.html_url } : "none");
+      const info = await checkForUpdate({ force: true, prompt: true });
+      setUpd(info || "none");
     } catch {
       setUpd("err");
     }
@@ -103,7 +100,7 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
       </Section>
 
       {/* ---------- Язык ---------- */}
-      <Section title={t("Язык интерфейса")} hint={t("Русский встроен всегда. Английский встроен в сборку. Остальные языки скачиваются одним файлом и потом работают офлайн. Непереведённые строки показываются по-русски.")}>
+      <Section title={t("Язык интерфейса")} hint={t("Русский — основной и встроен всегда. Остальные языки (включая английский) скачиваются одним файлом и потом работают офлайн. Непереведённые строки показываются по-русски.")}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Globe size={16} className="text-sage-600" />
           <select className="input !w-auto" value={lang} onChange={(e) => run("lang", () => setLang(e.target.value))}>
@@ -221,10 +218,15 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
             {t("Доступна версия {v}", { v: upd.tag })} — <a className="font-medium underline" href={upd.url} target="_blank" rel="noreferrer">{t("скачать")}</a>
           </p>
         )}
+        <label className="mt-3 flex items-center gap-2 text-sm text-stone-700">
+          <input type="checkbox" className="accent-[var(--accent)]" checked={s.autoCheckUpdates} onChange={(e) => setSettings({ autoCheckUpdates: e.target.checked })} />
+          {t("Проверять обновления автоматически при запуске")}
+        </label>
+        <p className="mt-1 text-[11px] text-stone-400">{t("При выходе новой версии приложение спросит разрешение на обновление. Объекты, журнал, фото и настройки сохраняются.")}</p>
         <p className="mt-2 text-xs text-stone-500">
-          <a className="underline" href={`https://github.com/${(s.ghRepo || "dvp1217/Avtornadzor").replace(/^https?:\/\/github\.com\//, "")}/releases`} target="_blank" rel="noreferrer">{t("Страница релизов (EXE, APK, справка)")}</a>
+          <a className="underline" href={`https://github.com/${currentRepo()}/releases`} target="_blank" rel="noreferrer">{t("Страница релизов (EXE, APK, справка)")}</a>
           {" · "}
-          <a className="underline" href={`https://github.com/${(s.ghRepo || "dvp1217/Avtornadzor").replace(/^https?:\/\/github\.com\//, "")}`} target="_blank" rel="noreferrer">{t("Исходный код")}</a>
+          <a className="underline" href={`https://github.com/${currentRepo()}`} target="_blank" rel="noreferrer">{t("Исходный код")}</a>
         </p>
       </Section>
 

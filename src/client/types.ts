@@ -152,6 +152,8 @@ export interface Settings {
   syncEveryMin: number;
   /** отправлять изменения на Диск через минуту после правок */
   syncOnEdit: boolean;
+  /** автоматически проверять обновления приложения при запуске */
+  autoCheckUpdates: boolean;
   /** данные аккаунта Яндекса (для отображения) */
   yaLogin: string;
   yaName: string;

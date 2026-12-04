@@ -1,8 +1,51 @@
 // Оболочка Windows-приложения (Electron). Загружает собранный index.html (одним файлом) из папки app/.
 const { app, BrowserWindow, Menu, shell, ipcMain } = require("electron");
 const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const https = require("https");
+const { spawn } = require("child_process");
 
 let mainWin = null;
+app.setAppUserModelId("ru.avtornadzor.desktop");
+
+/** Скачать файл по https с редиректами (GitHub releases → CDN). */
+function download(url, dest, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 6) return reject(new Error("Слишком много перенаправлений"));
+    https
+      .get(url, { headers: { "User-Agent": "AvtorNadzor-Updater" } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return resolve(download(new URL(res.headers.location, url).toString(), dest, redirects + 1));
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error("HTTP " + res.statusCode));
+        }
+        const file = fs.createWriteStream(dest);
+        res.pipe(file);
+        file.on("finish", () => file.close(() => resolve(dest)));
+        file.on("error", reject);
+      })
+      .on("error", reject);
+  });
+}
+
+/**
+ * Автообновление Windows: скачиваем новый установщик и запускаем его.
+ * Данные пользователя в %APPDATA% не удаляются — NSIS обновляет только файлы программы.
+ */
+ipcMain.handle("install-update", async (_e, url) => {
+  const u = String(url || "");
+  if (!/^https:\/\//i.test(u)) throw new Error("Некорректная ссылка обновления");
+  const dest = path.join(os.tmpdir(), `AvtorNadzor-Setup-${Date.now()}.exe`);
+  await download(u, dest);
+  const child = spawn(dest, [], { detached: true, stdio: "ignore" });
+  child.unref();
+  setTimeout(() => app.quit(), 1200);
+  return { ok: true };
+});
 
 function createWindow() {
   const win = new BrowserWindow({

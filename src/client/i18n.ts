@@ -1,11 +1,10 @@
 /*
- * Интернационализация. Базовый язык — русский: ключи строк совпадают с русским текстом.
- * Русский встроен всегда; английский встроен в сборку; остальные языки скачиваются
- * как языковые пакеты (JSON) и кэшируются на устройстве. Непереведённые строки
- * показываются по-русски.
+ * Интернационализация. Базовый и единственный встроенный язык — русский:
+ * ключи строк совпадают с русским текстом. Все остальные языки (включая английский)
+ * скачиваются как языковые пакеты (JSON) и кэшируются на устройстве.
+ * Непереведённые строки показываются по-русски.
  */
 import { useSyncExternalStore } from "react";
-import en from "../../public/lang/en.json";
 import { getSettings, setSettings } from "./store";
 
 export interface LangInfo {
@@ -20,8 +19,7 @@ export interface LangInfo {
 
 export const LANGS: LangInfo[] = [
   { code: "ru", name: "Русский", native: "Русский", flag: "🇷", builtin: true },
-  { code: "en", name: "Английский", native: "English", flag: "🇬", builtin: true },
-  { code: "uk", name: "Украинский", native: "Українська", flag: "🇺" },
+  { code: "en", name: "Английский", native: "English", flag: "🇬" },
   { code: "be", name: "Белорусский", native: "Беларуская", flag: "🇧" },
   { code: "kk", name: "Казахский", native: "Қазақша", flag: "🇰🇿" },
   { code: "uz", name: "Узбекский", native: "Oʻzbekcha", flag: "🇺" },
@@ -33,7 +31,7 @@ export const LANGS: LangInfo[] = [
 ];
 
 const LS_PREFIX = "an-lang-";
-const dicts: Record<string, Record<string, string>> = { en: (en as { strings: Record<string, string> }).strings };
+const dicts: Record<string, Record<string, string>> = {};
 let current = "ru";
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
@@ -62,9 +60,9 @@ export function useLang(): string {
 
 export const langInfo = (code: string) => LANGS.find((l) => l.code === code);
 
-/** Установлен ли пакет языка (встроен или скачан) */
+/** Установлен ли пакет языка (встроен только русский; остальные — скачанные) */
 export function isLangInstalled(code: string): boolean {
-  if (code === "ru" || code === "en") return true;
+  if (code === "ru") return true;
   try {
     return !!localStorage.getItem(LS_PREFIX + code);
   } catch {
@@ -148,7 +146,7 @@ export function removeLang(code: string) {
 
 /** Переключить язык интерфейса (пакет должен быть установлен) */
 export async function setLang(code: string): Promise<void> {
-  if (code !== "ru" && code !== "en" && !dicts[code]) {
+  if (code !== "ru" && !dicts[code]) {
     const cached = readCached(code);
     if (cached) dicts[code] = cached;
     else await downloadLang(code);
@@ -169,6 +167,7 @@ export async function initI18n(): Promise<void> {
     await setLang(code);
   } catch {
     current = "ru";
+    setSettings({ lang: "ru" });
     emit();
   }
 }
