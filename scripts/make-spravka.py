@@ -36,7 +36,7 @@ html_doc = f"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Авторский надзор 1.0.5 — подробная справка</title>
+<title>Авторский надзор 1.0.6 — подробная справка</title>
 <style>{CSS}</style>
 </head>
 <body>
@@ -163,7 +163,7 @@ while i < len(lines):
 def footer(canv, doc):
     canv.saveState()
     canv.setFont("DV", 7.5); canv.setFillColor(HexColor("#8a9a8f"))
-    canv.drawString(20*mm, 12*mm, "Авторский надзор 1.0.5 — подробная справка")
+    canv.drawString(20*mm, 12*mm, "Авторский надзор 1.0.6 — подробная справка")
     canv.drawRightString(190*mm, 12*mm, f"стр. {doc.page}")
     canv.setStrokeColor(LINE); canv.setLineWidth(.5)
     canv.line(20*mm, 15*mm, 190*mm, 15*mm)
@@ -171,6 +171,6 @@ def footer(canv, doc):
 
 doc = SimpleDocTemplate(str(ROOT/"docs"/"SPRAVKA.pdf"), pagesize=A4,
                         leftMargin=20*mm, rightMargin=20*mm, topMargin=18*mm, bottomMargin=20*mm,
-                        title="Авторский надзор 1.0.5 — подробная справка", author="Авторский надзор")
+                        title="Авторский надзор 1.0.6 — подробная справка", author="Авторский надзор")
 doc.build(story, onFirstPage=footer, onLaterPages=footer)
 print("SPRAVKA.pdf:", (ROOT/"docs"/"SPRAVKA.pdf").stat().st_size, "bytes")

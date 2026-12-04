@@ -9,7 +9,7 @@
 
 ## Способ 1. Автоматически на GitHub
 1. Загрузите проект в репозиторий GitHub.
-2. **Actions → build-apps → Run workflow** (или создайте тег `v1.0.5` / `v*`).
+2. **Actions → build-apps → Run workflow** (или создайте тег `v1.0.6` / `v*`).
 3. Через ~10 минут в **Releases** появятся `AvtorNadzor-Setup.exe`, `AvtorNadzor.apk`, `AvtorNadzor.html` и справка `SPRAVKA.pdf/html/md`.
 
 Используются актуальные версии: Node.js 24, JDK 21, Capacitor 8, Electron 45, Vite 8 и текущие версии GitHub Actions (checkout/setup-node v7, upload-artifact v7, download-artifact v8, action-gh-release v3) — предупреждений об устаревшем Node.js 20 быть не должно.

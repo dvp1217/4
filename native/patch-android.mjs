@@ -3,7 +3,7 @@
 //  2) intent-filter для возврата OAuth Яндекса по ссылке avtornadzor://oauth;
 //  3) запуск в singleTask, чтобы возврат из браузера попадал в открытое приложение.
 // Запуск: node native/patch-android.mjs
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const MANIFEST = "android/app/src/main/AndroidManifest.xml";
@@ -133,3 +133,40 @@ if (!main.includes("ApkInstallerPlugin")) {
   writeFileSync(MAIN, main);
 }
 console.log("ApkInstaller plugin added (автообновление APK)");
+
+/* ---------- Постоянная подпись APK (чтобы обновления не конфликтовали) ----------
+ * CI-раннер каждый раз генерирует случайный debug-ключ, из-за чего Android отказывается
+ * обновлять приложение («конфликт подписей»). Подписываем все сборки одним постоянным
+ * ключом (native/android/avtornadzor.p12), лежащим в репозитории. */
+const KEYSTORE_SRC = "native/android/avtornadzor.p12";
+const GRADLE = "android/app/build.gradle";
+if (existsSync(KEYSTORE_SRC) && existsSync(GRADLE)) {
+  copyFileSync(KEYSTORE_SRC, "android/app/avtornadzor.p12");
+  let g = readFileSync(GRADLE, "utf8");
+  const ver = (readFileSync("src/client/version.ts", "utf8").match(/APP_VERSION\s*=\s*"([^"]+)"/) || [])[1] || "1.0.0";
+  const [maj, min, pat] = ver.split(".").map((n) => parseInt(n, 10) || 0);
+  const vcode = maj * 10000 + min * 100 + pat;
+  g = g.replace(/versionCode\s+\d+/, `versionCode ${vcode}`);
+  g = g.replace(/versionName\s+"[^"]*"/, `versionName "${ver}"`);
+  if (!g.includes("signingConfigs")) {
+    const sc =
+      `    signingConfigs {\n` +
+      `        app {\n` +
+      `            storeFile file('avtornadzor.p12')\n` +
+      `            storePassword 'avtornadzor2026'\n` +
+      `            keyAlias 'avtornadzor'\n` +
+      `            keyPassword 'avtornadzor2026'\n` +
+      `            storeType 'PKCS12'\n` +
+      `        }\n` +
+      `    }\n`;
+    g = g.replace(/(android\s*\{)/, `$1\n${sc}`);
+  }
+  if (!g.includes("signingConfig signingConfigs.app")) {
+    g = g.replace(/(release\s*\{)/, `$1\n            signingConfig signingConfigs.app`);
+    g = g.replace(/(buildTypes\s*\{)/, `$1\n        debug {\n            signingConfig signingConfigs.app\n        }`);
+  }
+  writeFileSync(GRADLE, g);
+  console.log(`APK signing: постоянный ключ, versionName ${ver}, versionCode ${vcode}`);
+} else {
+  console.log("APK signing: пропущено (нет ключа или build.gradle)");
+}

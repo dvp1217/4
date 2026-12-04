@@ -29,6 +29,13 @@ export function getPin(): PinRecord | null {
 }
 export const hasPin = () => !!getPin();
 
+/** Восстановить запись PIN из резервной копии (при восстановлении входа). */
+export function restorePinRecord(rec: PinRecord | null | undefined) {
+  try {
+    if (rec && rec.hash && rec.salt) localStorage.setItem(PIN_KEY, JSON.stringify(rec));
+  } catch {}
+}
+
 const toHex = (b: ArrayBuffer | Uint8Array) =>
   [...(b instanceof Uint8Array ? b : new Uint8Array(b))].map((x) => x.toString(16).padStart(2, "0")).join("");
 

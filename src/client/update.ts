@@ -8,6 +8,8 @@ import { Browser } from "@capacitor/browser";
 import { APP_REPO, APP_VERSION } from "./version";
 import { getSettings } from "./store";
 import { isElectron, isNative } from "./platform";
+import { syncNow } from "./yandex";
+import { saveUpdateBackup } from "./migration";
 import { t } from "./i18n";
 
 export interface UpdateInfo {
@@ -31,9 +33,21 @@ declare global {
     anDesktop?: {
       yaAuth?: (clientId: string) => Promise<{ token?: string; error?: string }>;
       installUpdate?: (url: string) => Promise<{ ok: boolean }>;
+      checkUpdate?: (repo: string) => Promise<any>;
     };
   }
 }
+
+/**
+ * Начиная с этой версии APK подписывается постоянным ключом. Более ранние сборки
+ * подписывались случайным debug-ключом CI, поэтому обновление с них на постоянный
+ * ключ требует однократной переустановки (Android не даёт обновить приложение с
+ * другой подписью). Чтобы не потерять вход и данные, перед такой переустановкой
+ * приложение делает резервную копию (включая вход) в общую папку Documents.
+ */
+export const STABLE_SIGNING_SINCE = "1.0.6";
+/** Требуется ли однократная переустановка при обновлении с текущей (установленной) версии. */
+export const needsReinstallToUpdate = () => isNative() && compareVersions(APP_VERSION, STABLE_SIGNING_SINCE) < 0;
 
 const LS_DISMISSED = "an-update-dismissed";
 const LS_LAST_CHECK = "an-update-last-check";
@@ -54,13 +68,25 @@ export const currentRepo = () =>
 /** Последняя версия в репозитории; null — если релизов нет или сеть недоступна. */
 export async function fetchLatestUpdate(): Promise<UpdateInfo | null> {
   const repo = currentRepo();
-  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-    headers: { Accept: "application/vnd.github+json" },
-    cache: "no-cache",
-  });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  const j = await r.json();
+  let j: any;
+  if (isElectron() && window.anDesktop?.checkUpdate) {
+    // Windows: проверка в главном процессе (надёжнее, чем fetch из file://-рендерера).
+    try {
+      j = await window.anDesktop.checkUpdate(repo);
+    } catch (e: any) {
+      if (/404/.test(String(e?.message || e))) return null;
+      throw e;
+    }
+    if (!j) return null;
+  } else {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-cache",
+    });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    j = await r.json();
+  }
   const tag = String(j.tag_name || "");
   const version = tag.replace(/^v/i, "");
   if (!version || compareVersions(version, APP_VERSION) <= 0) return null;
@@ -106,16 +132,37 @@ export async function checkForUpdate(opts: { force?: boolean; prompt?: boolean }
 }
 
 /** Запустить обновление на текущей платформе (данные сохраняются). */
-export async function installUpdate(info: UpdateInfo): Promise<void> {
+export async function installUpdate(info: UpdateInfo, onStage?: (m: string) => void): Promise<void> {
   if (isElectron()) {
     const url = info.exe || info.url;
     if (!window.anDesktop?.installUpdate) throw new Error(t("Обновление недоступно в этой сборке"));
+    onStage?.(t("Скачиваю установщик…"));
     await window.anDesktop.installUpdate(url);
     return;
   }
   if (isNative()) {
     const url = info.apk || info.url;
+    // Однократная переустановка (переход на постоянную подпись): сохраняем вход и данные.
+    if (needsReinstallToUpdate()) {
+      try {
+        if (getSettings().token) {
+          onStage?.(t("Синхронизирую данные с Яндекс.Диском…"));
+          await syncNow(() => {});
+        }
+      } catch {}
+      try {
+        onStage?.(t("Сохраняю резервную копию со входом…"));
+        await saveUpdateBackup();
+      } catch {}
+      // Скачиваем APK системным загрузчиком в общую папку Download — она переживает
+      // удаление приложения (в отличие от кэша). Встроенный установщик здесь не
+      // используем: подпись отличается, Android всё равно потребует переустановку.
+      onStage?.(t("Скачиваю APK…"));
+      await Browser.open({ url });
+      return;
+    }
     try {
+      onStage?.(t("Скачиваю обновление…"));
       await ApkInstaller.downloadAndInstall({ url });
       return;
     } catch (e: any) {

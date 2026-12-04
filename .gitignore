@@ -7,6 +7,9 @@ native/electron/app/
 native/electron/dist/
 native/electron/icon.png
 android/
+# постоянный ключ подписи APK и его описание должны попадать в репозиторий
+!native/android/
+!native/android/**
 AvtorNadzor.html
 AvtorNadzor-Setup.exe
 AvtorNadzor.apk

@@ -2,7 +2,7 @@
 
 Журнал авторского надзора по **СП 246.1325800.2026**, фото, эскизы, документация объекта, нормативка, синхронизация через **ваш Яндекс.Диск**. Вход — авторизация в Яндексе, далее по 4-значному PIN-коду.
 
-**Версия 1.0.5** · Windows (EXE) · Android (APK) · Веб/PWA · [Релизы](https://github.com/dvp1217/4/releases) · [Подробная справка](docs/SPRAVKA.md)
+**Версия 1.0.6** · Windows (EXE) · Android (APK) · Веб/PWA · [Релизы](https://github.com/dvp1217/4/releases) · [Подробная справка](docs/SPRAVKA.md)
 
 ## Возможности
 
@@ -23,7 +23,7 @@
 
 ## Быстрый старт
 
-1. Установите приложение из [релиза v1.0.5](https://github.com/dvp1217/4/releases/tag/v1.0.5): `AvtorNadzor-Setup.exe` (Windows), `AvtorNadzor.apk` (Android) или откройте `AvtorNadzor.html` в браузере.
+1. Установите приложение из [релиза v1.0.6](https://github.com/dvp1217/4/releases/tag/v1.0.6): `AvtorNadzor-Setup.exe` (Windows), `AvtorNadzor.apk` (Android) или откройте `AvtorNadzor.html` в браузере.
 2. При первом входе создайте OAuth-приложение Яндекса (2 минуты, инструкция на экране входа и в [справке, раздел 2](docs/SPRAVKA.md#2-первый-вход-яндекс-диск-и-pin-код)), укажите client_id, войдите, выберите папку на Диске и задайте PIN.
 3. Создайте объект, укажите свой город — и работайте. Кнопка «Пример заполненного объекта» покажет всё в деле.
 
@@ -31,6 +31,6 @@
 
 - Веб/PWA: Next.js (`npm run dev`).
 - Единый интерфейс для Electron и Capacitor: `npm --prefix native/web run build` → один `dist/index.html` + языковые пакеты.
-- Windows и Android: см. [native/README.md](native/README.md) и `.github/workflows/build-apps.yml` (тег `v1.0.5` или `v*` собирает EXE + APK + HTML и публикует релиз со справкой).
+- Windows и Android: см. [native/README.md](native/README.md) и `.github/workflows/build-apps.yml` (тег `v1.0.6` или `v*` собирает EXE + APK + HTML и публикует релиз со справкой).
 - Справка: `docs/SPRAVKA.md` → `python3 scripts/make-spravka.py` → HTML + PDF.
 - Языковые пакеты: `public/lang/*.json`; английский пересобирается из `scripts/lang-en-{1,2,3}.json`.

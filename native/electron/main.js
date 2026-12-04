@@ -33,6 +33,50 @@ function download(url, dest, redirects = 0) {
 }
 
 /**
+ * Проверка обновлений в главном процессе (Node https).
+ * Проверка из рендерера (file://) ненадёжна: запрос к api.github.com может блокироваться,
+ * поэтому делаем её здесь, с явным User-Agent (GitHub API требует его) и редиректами.
+ * Возвращает JSON релиза либо null (релизов нет / 404).
+ */
+function fetchJson(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 6) return reject(new Error("Слишком много перенаправлений"));
+    https
+      .get(url, { headers: { "User-Agent": "AvtorNadzor-Updater", Accept: "application/vnd.github+json" } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return resolve(fetchJson(new URL(res.headers.location, url).toString(), redirects + 1));
+        }
+        if (res.statusCode === 404) {
+          res.resume();
+          return resolve(null);
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error("HTTP " + res.statusCode));
+        }
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (c) => (data += c));
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(data));
+          } catch (e) {
+            reject(new Error("Не удалось разобрать ответ GitHub"));
+          }
+        });
+      })
+      .on("error", reject);
+  });
+}
+
+ipcMain.handle("check-update", async (_e, repo) => {
+  const r = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(r)) throw new Error("Некорректный репозиторий: " + r);
+  return fetchJson(`https://api.github.com/repos/${r}/releases/latest`);
+});
+
+/**
  * Автообновление Windows: скачиваем новый установщик и запускаем его.
  * Данные пользователя в %APPDATA% не удаляются — NSIS обновляет только файлы программы.
  */

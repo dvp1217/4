@@ -28,6 +28,7 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
   const [dl, setDl] = useState("");
   const [storage, setStorage] = useState<{ usage: number; quota: number; blobs: number } | null>(null);
   const [upd, setUpd] = useState<UpdateInfo | null | "none" | "err">(null);
+  const [updErr, setUpdErr] = useState("");
   const langFileRef = useRef<HTMLInputElement>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
 
@@ -48,11 +49,13 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
 
   const checkUpdate = async () => {
     setUpd(null);
+    setUpdErr("");
     try {
       const info = await checkForUpdate({ force: true, prompt: true });
       setUpd(info || "none");
-    } catch {
+    } catch (e: any) {
       setUpd("err");
+      setUpdErr(String(e?.message || e || ""));
     }
   };
 
@@ -212,7 +215,7 @@ export default function SettingsPage({ onLock }: { onLock: () => void }) {
           <button className="btn btn-sm" onClick={checkUpdate}><RefreshCw size={13} /> {t("Проверить обновления")}</button>
         </div>
         {upd === "none" && <p className="mt-2 text-sm text-emerald-700">{t("У вас последняя версия")}</p>}
-        {upd === "err" && <p className="mt-2 text-sm text-amber-700">{t("Не удалось проверить обновления (нет связи или релизов)")}</p>}
+        {upd === "err" && <p className="mt-2 text-sm text-amber-700">{t("Не удалось проверить обновления (нет связи или релизов)")}{updErr ? ` — ${updErr}` : ""}</p>}
         {upd && typeof upd === "object" && (
           <p className="mt-2 text-sm text-sage-800">
             {t("Доступна версия {v}", { v: upd.tag })} — <a className="font-medium underline" href={upd.url} target="_blank" rel="noreferrer">{t("скачать")}</a>
@@ -292,13 +295,15 @@ function PinChangeModal({ onClose }: { onClose: () => void }) {
 
 function RestoreModal({ file, onClose, run }: { file: File; onClose: () => void; run: (l: string, fn: () => Promise<void>) => Promise<void> }) {
   const [mode, setMode] = useState<"merge" | "replace">("merge");
+  const [withSession, setWithSession] = useState(false);
   const [msg, setMsg] = useState("");
   return (
-    <Modal title={t("Восстановление из копии")} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{t("Отмена")}</button><button className="btn btn-primary" onClick={() => run(t("Восстановление"), async () => { const r = await restoreBackup(file, mode, setMsg); toast(t("Восстановлено: объектов {o}, файлов {f}, нормативов {n}", { o: r.objects, f: r.files, n: r.norms })); onClose(); })}>{t("Восстановить")}</button></>}>
+    <Modal title={t("Восстановление из копии")} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{t("Отмена")}</button><button className="btn btn-primary" onClick={() => run(t("Восстановление"), async () => { const r = await restoreBackup(file, mode, setMsg, withSession); toast(t("Восстановлено: объектов {o}, файлов {f}, нормативов {n}", { o: r.objects, f: r.files, n: r.norms })); onClose(); })}>{t("Восстановить")}</button></>}>
       <p className="mb-3 text-sm text-stone-600">{safeName(file.name)} · {fmtSize(file.size)}</p>
       <div className="space-y-2 text-sm">
         <label className="flex items-center gap-2"><input type="radio" name="rmode" checked={mode === "merge"} onChange={() => setMode("merge")} /> {t("Объединить с текущими данными (новее побеждает)")}</label>
         <label className="flex items-center gap-2"><input type="radio" name="rmode" checked={mode === "replace"} onChange={() => setMode("replace")} /> {t("Заменить данные целиком")}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={withSession} onChange={(e) => setWithSession(e.target.checked)} /> {t("Восстановить также вход (токен Яндекса и PIN), если он есть в копии")}</label>
       </div>
       {msg && <p className="mt-3 text-xs text-stone-500">⏳ {msg}…</p>}
     </Modal>

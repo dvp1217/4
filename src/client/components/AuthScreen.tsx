@@ -8,6 +8,9 @@ import { LANGS, isLangInstalled, setLang, t, useLang } from "../i18n";
 import { Modal } from "./ui";
 import DiskPicker from "./DiskPicker";
 import { APP_VERSION } from "../version";
+import { restoreBackup } from "../backup";
+import { findUpdateBackup, removeUpdateBackup, restoreUpdateBackup } from "../migration";
+import { ArchiveRestore } from "lucide-react";
 
 /* ---------- Общая шапка экранов входа ---------- */
 function AuthShell({ children, sub }: { children: React.ReactNode; sub?: string }) {
@@ -220,6 +223,39 @@ export default function AuthScreen({ onReady }: { onReady: () => void }) {
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
+  /* Восстановление входа и данных из резервной копии (после переустановки). */
+  const restoreRef = useRef<HTMLInputElement>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [updateBackup, setUpdateBackup] = useState(false);
+  useEffect(() => {
+    if (isNative()) findUpdateBackup().then((v) => mounted.current && setUpdateBackup(v)).catch(() => {});
+  }, []);
+  const doRestoreFile = async (file: File) => {
+    setRestoreBusy(true);
+    setErr("");
+    try {
+      await restoreBackup(file, "merge", undefined, true);
+      toast(t("Восстановлено. Введите PIN-код для входа."));
+    } catch (e: any) {
+      setErr(e?.message || String(e));
+    } finally {
+      if (mounted.current) setRestoreBusy(false);
+    }
+  };
+  const doRestoreUpdate = async () => {
+    setRestoreBusy(true);
+    setErr("");
+    try {
+      await restoreUpdateBackup();
+      await removeUpdateBackup();
+      toast(t("Восстановлено. Введите PIN-код для входа."));
+    } catch (e: any) {
+      setErr(e?.message || String(e));
+    } finally {
+      if (mounted.current) setRestoreBusy(false);
+    }
+  };
+
   // возврат из браузера Яндекса на Android
   useEffect(
     () =>
@@ -307,6 +343,16 @@ export default function AuthScreen({ onReady }: { onReady: () => void }) {
           </select>
         </div>
       )}
+      <input ref={restoreRef} type="file" accept=".zip,application/zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) doRestoreFile(f); }} />
+      {updateBackup && (
+        <div className="mb-4 rounded-xl border border-sage-300 bg-sage-50 p-3">
+          <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-sage-900"><ArchiveRestore size={16} /> {t("Найдена резервная копия после обновления")}</div>
+          <p className="mb-2 text-xs text-stone-600">{t("Восстановите вход, PIN и все данные из копии, сохранённой перед переустановкой.")}</p>
+          <button className="btn btn-primary btn-sm w-full" disabled={restoreBusy} onClick={doRestoreUpdate}>
+            {restoreBusy ? t("Восстанавливаю…") : t("Восстановить вход и данные")}
+          </button>
+        </div>
+      )}
       <p className="mb-4 text-sm leading-relaxed text-stone-600">
         {t("Приложение хранит журнал и файлы на вашем Яндекс.Диске. Войдите через Яндекс, выберите папку для данных и задайте PIN-код для быстрых последующих входов.")}
       </p>
@@ -355,6 +401,9 @@ export default function AuthScreen({ onReady }: { onReady: () => void }) {
           <button className="btn btn-primary btn-sm w-full" disabled={busy || !tokenInput.trim()} onClick={acceptManual}>{t("Подключить")}</button>
         </div>
       )}
+      <button className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-medium text-sage-700" disabled={restoreBusy} onClick={() => restoreRef.current?.click()}>
+        <ArchiveRestore size={14} /> {restoreBusy ? t("Восстанавливаю…") : t("Восстановить из резервной копии (вход и данные)")}
+      </button>
       {(isElectron() || isNative() || isAndroid()) && (
         <p className="mt-3 text-center text-[11px] text-stone-400">
           {isElectron() ? t("Откроется окно авторизации Яндекса — войдите в свой аккаунт.") : t("Откроется браузер — после разрешения доступа приложение откроется само.")}
