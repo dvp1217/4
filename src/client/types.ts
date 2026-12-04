@@ -85,6 +85,12 @@ export interface DocRec extends Base {
   mime: string;
   size: number;
   blobId: string;
+  /** документ перенесён в подпапку «Архив» (старая ревизия) */
+  archived?: boolean;
+  /** причина помещения в архив (подсказка локального ИИ-помощника) */
+  archiveReason?: string;
+  /** дата переноса в архив */
+  archivedAt?: string;
 }
 export type JournalKind = "visit" | "violation" | "inspection";
 export interface JournalRec extends Base {
