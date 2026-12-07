@@ -13,7 +13,7 @@ import { analyzeArchive, isArchiveKind, type ArchiveCandidate } from "../docArch
 
 /**
  * Универсальное хранилище файлов объекта. Один и тот же компонент обслуживает вкладки
- * «ПД и РД», «Сметная документация», «Письма», «Техрешения», «Фотографии объекта», «Договор АН».
+ * «ПСД», «Письма», «Техрешения», «Фотографии», «Договор АН».
  * Файлы лежат в IndexedDB, синхронизируются с Яндекс.Диском (общий цикл syncNow по db.docs)
  * и входят в «Пакет объекта»; вручную — загрузка с устройства и скачивание.
  */
@@ -25,10 +25,10 @@ const defaultFolder = (k: DocKind) => (isArchiveKind(k) ? "active" : "all");
 
 export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKind[] }) {
   const db = useDB();
-  const [kind, setKind] = useState<DocKind>(kinds[kinds.length - 1]);
+  const [kind, setKind] = useState<DocKind>(kinds[0]);
   const [q, setQ] = useState("");
   const [sec, setSec] = useState("");
-  const [folder, setFolder] = useState(defaultFolder(kinds[kinds.length - 1]));
+  const [folder, setFolder] = useState(defaultFolder(kinds[0]));
   const [sort, setSort] = useState<SortKey>("date_desc");
   const [edit, setEdit] = useState<DocRec | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,8 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
         default: return (b.date || "").localeCompare(a.date || "") || name(a).localeCompare(name(b), "ru");
       }
     });
-  const tip = DOC_KINDS[kinds[0]];
+  const tip = DOC_KINDS[kind];
+  const tipText = tip.tip || (kind === "RD" ? DOC_KINDS.PD.tip : "");
   const cnt = (f: string) => kindDocs.filter((d) => {
     if (hasArchive) return f === "archive" ? !!d.archived : !d.archived;
     if (isLetters) {
@@ -175,7 +176,7 @@ export default function DocsTab({ obj, kinds }: { obj: SiteObject; kinds: DocKin
 
   return (
     <div className="space-y-4">
-      <Tip title={t(tip.tipTitle)}>{t(kinds.length > 1 ? tip.tip : cfg.tip)}</Tip>
+      <Tip title={t(tip.tipTitle)}>{t(tipText)}</Tip>
 
       {kinds.length > 1 && (
         <div className="flex gap-2">

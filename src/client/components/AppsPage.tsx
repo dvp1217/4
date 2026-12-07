@@ -4,6 +4,7 @@ import { setSettings, toast, useSettings } from "../store";
 import { isAndroid, isElectron, isNative, isWindows, saveFile } from "../platform";
 import { Section, Tip, TextField } from "./ui";
 import { t } from "../i18n";
+import { normalizeGitHubRepo } from "../version";
 
 export default function AppsPage() {
   const s = useSettings();
@@ -14,7 +15,7 @@ export default function AppsPage() {
     return () => window.removeEventListener("pwa-ready", f);
   }, []);
 
-  const gh = s.ghRepo.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
+  const gh = normalizeGitHubRepo(s.ghRepo);
   const exe = s.exeUrl || (gh ? `https://github.com/${gh}/releases/latest/download/AvtorNadzor-Setup.exe` : "");
   const apk = s.apkUrl || (gh ? `https://github.com/${gh}/releases/latest/download/AvtorNadzor.apk` : "");
   const here = isElectron() ? t("Windows (программа)") : isNative() ? t("Android (приложение)") : isAndroid() ? t("Android (браузер)") : isWindows() ? t("Windows (браузер)") : t("браузер");
@@ -82,7 +83,7 @@ export default function AppsPage() {
 
       <Section title={t("Ссылки на установочные файлы")} hint={t("Самый простой способ: укажите свой репозиторий GitHub с включённой сборкой (файл .github/workflows/build-apps.yml уже в проекте) — ссылки сформируются сами.")}>
         <div className="grid gap-3">
-          <TextField label={t("Репозиторий GitHub (владелец/название)")} value={s.ghRepo} onChange={(v) => setSettings({ ghRepo: v })} placeholder="ivanov/avtor-nadzor" />
+          <TextField label={t("Репозиторий GitHub (owner/repo или ссылка)")} value={s.ghRepo} onChange={(v) => setSettings({ ghRepo: v })} placeholder="dvp1217/4" hint={t("Можно вставить полную ссылку на страницу репозитория или релиза — программа сама определит owner/repo.")} />
           <TextField label={t("Или прямая ссылка на EXE")} value={s.exeUrl} onChange={(v) => setSettings({ exeUrl: v.trim() })} placeholder={t("https://disk.yandex.ru/d/…  или любая другая")} />
           <TextField label={t("Или прямая ссылка на APK")} value={s.apkUrl} onChange={(v) => setSettings({ apkUrl: v.trim() })} placeholder="https://disk.yandex.ru/d/…" />
         </div>

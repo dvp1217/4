@@ -20,7 +20,7 @@ function AuthShell({ children, sub }: { children: React.ReactNode; sub?: string 
         <div className="mb-5 flex flex-col items-center text-center">
           <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-sage-600 text-white shadow-lg"><Building2 size={32} /></div>
           <h1 className="text-xl font-bold text-sage-900">{t("Авторский надзор")}</h1>
-          <p className="mt-0.5 text-xs text-stone-500">{sub || t("Журнал по СП 246.1325800.2026 · фото · ПД и РД · Яндекс.Диск")}</p>
+          <p className="mt-0.5 text-xs text-stone-500">{sub || t("Журнал по СП 246.1325800.2026 · фотографии · ПСД · Яндекс.Диск")}</p>
         </div>
         <div className="card p-4 sm:p-5">{children}</div>
         <p className="mt-4 text-center text-[11px] text-stone-400">{t("Версия {v} · данные хранятся на вашем устройстве и вашем Яндекс.Диске", { v: APP_VERSION })}</p>

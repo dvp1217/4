@@ -60,15 +60,23 @@ export interface SiteObject extends Base {
   subs: Sub[];
   staff: Staff[];
 }
+export type PhotoFolder = "violations" | "object";
 export interface PhotoRec extends Base {
   objectId: string;
   title: string;
   comment: string;
   takenAt: string;
   tag: string;
+  /** Подпапка; старые записи без поля распределяются по tag при отображении. */
+  folder?: PhotoFolder;
   mime: string;
   size: number;
   blobId: string;
+}
+
+export function photoFolderOf(photo: Pick<PhotoRec, "folder" | "tag">): PhotoFolder {
+  if (photo.folder) return photo.folder;
+  return photo.tag === "Нарушение" || photo.tag === "Устранение" ? "violations" : "object";
 }
 /** Виды документов объекта: ПД, РД, сметы, письма, техрешения, фото объекта, договор АН */
 export type DocKind = "PD" | "RD" | "EST" | "LET" | "TECH" | "PHOTO" | "CONTRACT";

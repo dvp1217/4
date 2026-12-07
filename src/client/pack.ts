@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { DB, DocKind, DocRec } from "./types";
+import { photoFolderOf, type DB, type DocKind, type DocRec } from "./types";
 import { DOC_KINDS } from "./docKinds";
 import { getBlob, getDB, mergeDB, putBlob, replaceDB, save, uid } from "./store";
 import { journalDocBlob } from "./docExport";
@@ -10,9 +10,9 @@ import { t } from "./i18n";
 
 export interface PackOpts {
   photos: boolean;
-  /** ПД и РД */
+  /** ПСД: ПД, РД и сметы */
   docs: boolean;
-  /** сметы, письма, техрешения, договор АН */
+  /** письма, техрешения, договор АН */
   other: boolean;
   /** «Фотографии объекта» (файлы) */
   objPhotos: boolean;
@@ -39,7 +39,7 @@ export async function exportPackage(objectId: string, opts: PackOpts, onProgress
     exportedAt: new Date().toISOString(),
     object: obj,
     photos: opts.photos ? pick(db.photos) : [],
-    docs: pick(db.docs).filter((d) => (d.kind === "PD" || d.kind === "RD" ? opts.docs : d.kind === "PHOTO" ? opts.objPhotos : opts.other)),
+    docs: pick(db.docs).filter((d) => (d.kind === "PD" || d.kind === "RD" || d.kind === "EST" ? opts.docs : d.kind === "PHOTO" ? opts.objPhotos : opts.other)),
     sketches: opts.sketches ? pick(db.sketches) : [],
     journal: opts.journal ? pick(db.journal) : [],
     files,
@@ -55,10 +55,17 @@ export async function exportPackage(objectId: string, opts: PackOpts, onProgress
     let i = 0;
     for (const p of data.photos) {
       onProgress?.(`Фото ${++i}/${data.photos.length}`);
-      await add("photos", p.blobId, `${String(i).padStart(3, "0")}_${safeName(p.title || "foto")}.${extOf(p.mime, "jpg")}`);
+      const folder = photoFolderOf(p) === "violations" ? "Фото нарушений" : "Фотографии объекта";
+      await add(folder, p.blobId, `${String(i).padStart(3, "0")}_${safeName(p.title || "foto")}.${extOf(p.mime, "jpg")}`);
     }
   }
-  if (opts.sketches) for (const s of data.sketches) await add("sketches", s.blobId, `${safeName(s.title || "eskiz")}_${s.blobId.slice(0, 6)}.png`);
+  if (opts.sketches) for (const s of data.sketches) {
+    const b = await fetchBlobAny(s.blobId).catch(() => undefined);
+    if (!b) continue;
+    const path = `sketches/${safeName(s.title || "eskiz")}_${s.blobId.slice(0, 6)}.${extOf(b.type, "jpg")}`;
+    zip.file(path, b);
+    files[s.blobId] = path;
+  }
   {
     for (const d of data.docs) {
       onProgress?.(`Документ ${d.fileName}`);
@@ -68,24 +75,34 @@ export async function exportPackage(objectId: string, opts: PackOpts, onProgress
   zip.file("object.json", JSON.stringify(data, null, 1));
   if (opts.modules) addModulesToZip(zip);
   if (opts.journal) zip.file("Журнал_авторского_надзора.doc", journalDocBlob(obj, db.journal));
-  zip.file("README.txt", "Пакет объекта из приложения «Авторский надзор».\nИмпорт: вкладка «Обмен» → «Импорт пакета».\nobject.json — данные, папки photos/PD/RD/estimates/letters/techsolutions/objphotos/contract/sketches — файлы; norms.json — нормативы (если выбраны).");
+  zip.file("README.txt", "Пакет объекта из приложения «Авторский надзор».\nИмпорт: вкладка «Обмен» → «Импорт пакета».\nobject.json — данные, папки «Фото нарушений»/«Фотографии объекта», PD/RD/estimates/letters/techsolutions/objphotos/contract/sketches — файлы; norms.json — нормативы (если выбраны).");
   onProgress?.(t("Упаковка…"));
   return zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 3 } });
 }
 
-/** Только фотографии объекта (ZIP с понятными именами) */
+/** Фотофиксация и файловый фотоархив объекта в ZIP с подпапками и списком файлов. */
 export async function exportPhotosZip(objectId: string) {
   const db = getDB();
   const zip = new JSZip();
   const list = db.photos.filter((p) => p.objectId === objectId && !p.deleted).sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+  const photoFiles = db.docs.filter((d) => d.objectId === objectId && d.kind === "PHOTO" && !d.deleted).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   let i = 0;
   const idx: string[] = [];
   for (const p of list) {
     const b = await fetchBlobAny(p.blobId).catch(() => undefined);
     if (!b) continue;
     const name = `${String(++i).padStart(3, "0")}_${p.takenAt}_${safeName(p.title || "foto")}.${extOf(p.mime, "jpg")}`;
-    zip.file(name, b);
-    idx.push(`${name}\t${p.tag}\t${p.comment.replace(/\s+/g, " ")}`);
+    const folder = photoFolderOf(p) === "violations" ? "Фото нарушений" : "Фотографии объекта";
+    zip.file(`${folder}/${name}`, b);
+    idx.push(`${folder}/${name}\t${p.tag}\t${p.comment.replace(/\s+/g, " ")}`);
+  }
+  for (const d of photoFiles) {
+    const b = await fetchBlobAny(d.blobId).catch(() => undefined);
+    if (!b) continue;
+    const name = `${String(++i).padStart(3, "0")}_${safeName(d.fileName || d.name || "foto")}`;
+    const path = `Фотографии объекта/Файловый фотоархив/${name}`;
+    zip.file(path, b);
+    idx.push(`${path}\t${[d.section, d.code, d.rev, d.date].filter(Boolean).join(" · ")}\t${(d.note || "").replace(/\s+/g, " ")}`);
   }
   zip.file("Список_фото.txt", idx.join("\n"));
   return zip.generateAsync({ type: "blob", compression: "STORE" });

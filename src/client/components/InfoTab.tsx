@@ -18,11 +18,14 @@ export default function InfoTab({ obj }: { obj: SiteObject }) {
   const overdue = open.filter((v) => v.deadline && v.deadline < today());
   const visits = jr.filter((j) => j.kind === "visit");
   const lastVisit = [...visits].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const photos = db.photos.filter((p) => p.objectId === obj.id && !p.deleted).length;
+  const quickPhotos = db.photos.filter((p) => p.objectId === obj.id && !p.deleted).length;
+  const photoFiles = db.docs.filter((d) => d.objectId === obj.id && d.kind === "PHOTO" && !d.deleted).length;
+  const photos = quickPhotos + photoFiles;
   const docs = db.docs.filter((p) => p.objectId === obj.id && !p.deleted);
   const pd = docs.filter((d) => d.kind === "PD").length;
   const rd = docs.filter((d) => d.kind === "RD").length;
-  const other = docs.length - pd - rd;
+  const est = docs.filter((d) => d.kind === "EST").length;
+  const other = docs.length - pd - rd - est;
   const cities = [...new Set([...db.objects.filter((o) => !o.deleted).map((o) => normCity(o.city)).filter(Boolean), ...recentCities()])].sort((a, b) => a.localeCompare(b, "ru"));
 
   const Stat = ({ icon, v, l, warn }: { icon: React.ReactNode; v: React.ReactNode; l: string; warn?: boolean }) => (
@@ -44,7 +47,7 @@ export default function InfoTab({ obj }: { obj: SiteObject }) {
         <Stat icon={<CalendarClock size={18} />} v={overdue.length} l={t("просрочено")} warn={overdue.length > 0} />
         <Stat icon={<ClipboardList size={18} />} v={visits.length} l={lastVisit ? t("визитов, последний {d}", { d: fmtD(lastVisit.date) }) : t("визитов")} />
         <Stat icon={<Camera size={18} />} v={photos} l={t("фотографий")} />
-        <Stat icon={<FileText size={18} />} v={`${pd} / ${rd}`} l={t("файлов ПД / РД · прочих: {n}", { n: other })} />
+        <Stat icon={<FileText size={18} />} v={`${pd} / ${rd} / ${est}`} l={t("файлов ПД / РД / смет · прочих: {n}", { n: other })} />
       </div>
 
       <Section title={t("Основное")} hint={t("Название и адрес — как в разрешении на строительство и в договоре. Статус влияет только на отображение в списке объектов.")}>

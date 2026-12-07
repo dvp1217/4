@@ -5,7 +5,7 @@
  */
 import { registerPlugin } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { APP_REPO, APP_VERSION } from "./version";
+import { APP_REPO, APP_VERSION, normalizeGitHubRepo } from "./version";
 import { getSettings } from "./store";
 import { isElectron, isNative } from "./platform";
 import { syncNow } from "./yandex";
@@ -62,8 +62,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export const currentRepo = () =>
-  (getSettings().ghRepo || APP_REPO).trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "") || APP_REPO;
+export const currentRepo = () => normalizeGitHubRepo(getSettings().ghRepo || APP_REPO);
 
 /** Последняя версия в репозитории; null — если релизов нет или сеть недоступна. */
 export async function fetchLatestUpdate(): Promise<UpdateInfo | null> {

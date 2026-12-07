@@ -70,9 +70,32 @@ function fetchJson(url, redirects = 0) {
   });
 }
 
+function normalizeGitHubRepo(value) {
+  let path = String(value || "").trim();
+  if (!path) return "";
+  if (/^git@github\.com:/i.test(path)) {
+    path = path.replace(/^git@github\.com:/i, "");
+  } else if (/^https?:\/\//i.test(path)) {
+    try {
+      const url = new URL(path);
+      if (!/^(www\.)?github\.com$/i.test(url.hostname)) return "";
+      path = url.pathname;
+    } catch {
+      return "";
+    }
+  } else {
+    path = path.replace(/^github\.com[/:]/i, "").replace(/^\/+/, "");
+  }
+  path = path.split(/[?#]/, 1)[0] || "";
+  try { path = decodeURIComponent(path); } catch {}
+  const parts = path.replace(/\.git$/i, "").split("/").filter(Boolean);
+  const repo = `${parts[0] || ""}/${parts[1] || ""}`;
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : "";
+}
+
 ipcMain.handle("check-update", async (_e, repo) => {
-  const r = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "");
-  if (!/^[\w.-]+\/[\w.-]+$/.test(r)) throw new Error("Некорректный репозиторий: " + r);
+  const r = normalizeGitHubRepo(repo);
+  if (!r) throw new Error("Введите репозиторий GitHub как владелец/название или ссылку на его страницу");
   return fetchJson(`https://api.github.com/repos/${r}/releases/latest`);
 });
 

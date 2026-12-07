@@ -62,7 +62,7 @@ export default function ExchangeTab({ obj }: { obj: SiteObject }) {
 
       <Section title={t("Пакет объекта (для переноса на другое устройство)")} hint={t("Содержит данные карточки, журнал, выбранные файлы и копию журнала в .doc; по желанию — нормативы (norms.json). Повторный импорт не создаёт дубликатов — записи объединяются.")}>
         <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          {([["journal", "Журнал"], ["other", "Сметы, письма, техрешения, договор АН"], ["modules", "Нормативы"], ["photos", "Фото"], ["sketches", "Эскизы"], ["objPhotos", "Фотографии объекта (файлы)"], ["docs", "ПД и РД (может быть тяжело)"]] as const).map(([k, l]) => (
+          {([["journal", "Журнал"], ["other", "Письма, техрешения, договор АН"], ["modules", "Нормативы"], ["photos", "Фотографии"], ["sketches", "Эскизы"], ["objPhotos", "Фотографии объекта (файлы)"], ["docs", "ПСД: ПД, РД и сметы (может быть тяжело)"]] as const).map(([k, l]) => (
             <label key={k} className="flex items-center gap-1.5">
               <input type="checkbox" className="accent-[var(--accent)]" checked={!!opts[k]} onChange={(e) => setOpts({ ...opts, [k]: e.target.checked })} /> {t(l)}
             </label>

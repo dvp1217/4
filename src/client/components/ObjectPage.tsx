@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, BookText, Calculator, Camera, FileSignature, FileText, Images, Info, Mail, PenLine, Repeat, Wrench } from "lucide-react";
+import { ArrowLeft, BookText, Camera, FileSignature, FileText, Info, Mail, PenLine, Repeat, Wrench } from "lucide-react";
 import type { SiteObject } from "../types";
 import InfoTab from "./InfoTab";
 import JournalTab from "./JournalTab";
@@ -14,12 +14,10 @@ import { t } from "../i18n";
 const TABS = [
   { k: "info", l: "Информация", i: Info },
   { k: "journal", l: "Журнал", i: BookText },
-  { k: "photos", l: "Фото", i: Camera },
-  { k: "docs", l: "ПД и РД", i: FileText },
-  { k: "est", l: "Сметная документация", i: Calculator },
+  { k: "photos", l: "Фотографии", i: Camera },
+  { k: "psd", l: "ПСД", i: FileText },
   { k: "letters", l: "Письма", i: Mail },
   { k: "tech", l: "Техрешения", i: Wrench },
-  { k: "objphotos", l: "Фотографии объекта", i: Images },
   { k: "contract", l: "Договор АН", i: FileSignature },
   { k: "sketches", l: "Эскизы", i: PenLine },
   { k: "exchange", l: "Обмен", i: Repeat },

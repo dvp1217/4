@@ -118,7 +118,7 @@ export default function SyncPage() {
             </label>
           )}
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.syncOnEdit} onChange={(e) => setSettings({ syncOnEdit: e.target.checked })} /> {t("Отправлять изменения на Диск через минуту после правок")}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.pullDocs} onChange={(e) => setSettings({ pullDocs: e.target.checked })} /> {t("Скачивать файлы ПД и РД на это устройство (выключите на телефоне, чтобы экономить память — файлы подгрузятся при открытии)")}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={s.pullDocs} onChange={(e) => setSettings({ pullDocs: e.target.checked })} /> {t("Скачивать файлы ПСД на это устройство (выключите на телефоне, чтобы экономить память — файлы подгрузятся при открытии)")}</label>
         </div>
       </Section>
 

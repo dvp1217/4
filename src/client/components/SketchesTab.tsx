@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Circle, Download, Eraser, ImageIcon, Minus, Pencil, PenLine, Plus, Redo2, Save, Square, Trash2, Type, Undo2, X } from "lucide-react";
+import { Circle, Download, Eraser, ImageIcon, Minus, Pencil, PenLine, Plus, Redo2, Save, Share2, Square, Trash2, Type, Undo2, X } from "lucide-react";
 import { dropBlobPublic, getBlob, putBlob, removeRec, save, toast, uid, useDB } from "../store";
 import type { SiteObject, SketchRec } from "../types";
 import { BlobImg, Empty, Modal, Tip } from "./ui";
-import { fmtD, saveFile, today } from "../platform";
+import { fmtD, safeName, saveFile, shareFile, today } from "../platform";
+import { fetchBlobAny } from "../yandex";
 import { t } from "../i18n";
 
 type Bg = { type: "blank" | "grid" | "photo"; blobId?: string };
@@ -14,11 +15,23 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
   const [pick, setPick] = useState(false);
   const list = db.sketches.filter((s) => s.objectId === obj.id && !s.deleted).sort((a, b) => b.updatedAt - a.updatedAt);
   const photos = db.photos.filter((p) => p.objectId === obj.id && !p.deleted);
+  const exportSketch = async (sketch: SketchRec, share: boolean) => {
+    try {
+      const source = (await getBlob(sketch.blobId)) || (await fetchBlobAny(sketch.blobId).catch(() => undefined));
+      if (!source) throw new Error(t("Эскиз ещё не загружен на устройство — выполните синхронизацию"));
+      const jpeg = await imageToJpeg(source);
+      const name = `${safeName(sketch.title || "Эскиз")}.jpg`;
+      if (share) await shareFile(name, jpeg);
+      else await saveFile(name, jpeg);
+    } catch (e: any) {
+      toast(t("Не удалось подготовить JPEG: {msg}", { msg: e?.message || e }));
+    }
+  };
 
   return (
     <div className="space-y-4">
       <Tip title={t("Эскизы и заметки технических решений")}>
-        {t("Рисуйте пальцем или стилусом прямо на площадке: узел армирования, схему усиления, пометки на фото. Начните с «клетки» — так проще выдерживать пропорции. Инструменты: карандаш, линия, прямоугольник, овал, текст, ластик, отмена. Эскизы синхронизируются через Яндекс.Диск и видны на ПК.")}
+        {t("Рисуйте пальцем или стилусом прямо на площадке: узел армирования, схему усиления, пометки на фото. Начните с «клетки» — так проще выдерживать пропорции. Сохранённый эскиз можно скачать или отправить через системное меню; файл выгружается в формате JPEG. Эскизы синхронизируются через Яндекс.Диск и видны на ПК.")}
       </Tip>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" onClick={() => setEditor({ bg: { type: "grid" } })}><Plus size={16} /> {t("Новый эскиз (клетка)")}</button>
@@ -40,7 +53,9 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
                   <div className="truncate text-xs font-medium text-sage-900">{s.title}</div>
                   <div className="truncate text-[11px] text-stone-500">{s.note || fmtD(new Date(s.updatedAt).toISOString())}</div>
                 </div>
-                <button className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={() => window.confirm(t("Удалить эскиз?")) && removeRec("sketches", s.id)}><Trash2 size={15} /></button>
+                <button className="rounded p-1 text-sage-700 hover:bg-sage-50" title={t("Скачать JPEG")} onClick={() => exportSketch(s, false)}><Download size={15} /></button>
+                <button className="rounded p-1 text-sage-700 hover:bg-sage-50" title={t("Поделиться JPEG")} onClick={() => exportSketch(s, true)}><Share2 size={15} /></button>
+                <button className="rounded p-1 text-rose-500 hover:bg-rose-50" title={t("Удалить эскиз")} onClick={() => window.confirm(t("Удалить эскиз?")) && removeRec("sketches", s.id)}><Trash2 size={15} /></button>
               </div>
             </div>
           ))}
@@ -66,6 +81,27 @@ export default function SketchesTab({ obj }: { obj: SiteObject }) {
 const W = 1200;
 const H = 850;
 const COLORS = ["#1f2933", "#b3392f", "#2f6fb0", "#2e7d4f", "#d08a1e", "#7a4fa3"];
+
+function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t("Не удалось создать JPEG"))), "image/jpeg", 0.92);
+  });
+}
+
+async function imageToJpeg(source: Blob): Promise<Blob> {
+  if (source.type === "image/jpeg") return source;
+  const bitmap = await createImageBitmap(source);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error(t("Не удалось подготовить изображение"));
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvasToJpeg(canvas);
+}
 
 function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: SketchRec; bg: Bg; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
@@ -200,9 +236,9 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
     setDirty(true);
     snap();
   };
-  const toBlob = () => new Promise<Blob>((r) => cv.current!.toBlob((b) => r(b!), "image/png"));
+  const toJpeg = () => canvasToJpeg(cv.current!);
   const doSave = async () => {
-    const blob = await toBlob();
+    const blob = await toJpeg();
     const blobId = uid();
     await putBlob(blobId, blob);
     if (sketch) await dropBlobPublic(sketch.blobId);
@@ -212,6 +248,16 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
     onClose();
   };
   const close = () => (!dirty || window.confirm(t("Закрыть без сохранения изменений?"))) && onClose();
+  const exportCurrent = async (share: boolean) => {
+    try {
+      const jpeg = await toJpeg();
+      const name = `${safeName(title || "Эскиз")}.jpg`;
+      if (share) await shareFile(name, jpeg);
+      else await saveFile(name, jpeg);
+    } catch (e: any) {
+      toast(t("Не удалось подготовить JPEG: {msg}", { msg: e?.message || e }));
+    }
+  };
 
   const Tool = ({ k, icon, label }: { k: typeof tool; icon: React.ReactNode; label: string }) => (
     <button title={label} onClick={() => setTool(k)} className={"flex h-9 w-9 items-center justify-center rounded-lg border " + (tool === k ? "border-sage-600 bg-sage-600 text-white" : "border-sand-300 bg-white text-stone-600")}>
@@ -242,7 +288,8 @@ function Editor({ objectId, sketch, bg, onClose }: { objectId: string; sketch?: 
         <button className="btn btn-sm" onClick={undo} disabled={hist.current.length < 2} title={t("Отменить")}><Undo2 size={15} /></button>
         <button className="btn btn-sm" onClick={redoFn} disabled={!redo.current.length} title={t("Вернуть")}><Redo2 size={15} /></button>
         <button className="btn btn-sm" onClick={clear} title={t("Очистить")}><Trash2 size={15} /></button>
-        <button className="btn btn-sm" onClick={async () => saveFile(`${title || "eskiz"}.png`, await toBlob())} title={t("Скачать PNG")}><Download size={15} /></button>
+        <button className="btn btn-sm" onClick={() => exportCurrent(false)} title={t("Скачать JPEG")}><Download size={15} /></button>
+        <button className="btn btn-sm" onClick={() => exportCurrent(true)} title={t("Поделиться JPEG")}><Share2 size={15} /></button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         <canvas
